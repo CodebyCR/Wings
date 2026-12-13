@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wings Demo</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>🪽 Wings</h1>
+    <p class="muted">HTML in the system webview, logic in Swift.</p>
+
+    <section>
+      <h2>Command</h2>
+      <form id="greet">
+        <input id="name" placeholder="Your name" autocomplete="off">
+        <button>Greet</button>
+      </form>
+      <output id="greeting"></output>
+    </section>
+
+    <section>
+      <h2>Typed result</h2>
+      <button id="info">Load system info</button>
+      <pre id="system"></pre>
+    </section>
+
+    <section>
+      <h2>Event from Swift</h2>
+      <p>Clock: <strong id="clock">–</strong></p>
+    </section>
+
+    <section>
+      <h2>Error handling</h2>
+      <button id="missing">Invoke unknown command</button>
+      <pre id="error"></pre>
+    </section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

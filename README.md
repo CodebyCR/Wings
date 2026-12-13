@@ -1,0 +1,51 @@
+# Wings 🪽
+
+**Desktop apps with a web UI and a Swift core — the idea of [Tauri](https://tauri.app), in Swift.**
+
+Wings puts your HTML/CSS/JS (or Swift compiled to WebAssembly) into the **system webview**
+(WKWebView on macOS — no bundled Chromium) and lets the page call typed Swift commands.
+
+```swift
+let app = WingsApp(frontend: frontendFolder, options: WindowOptions(title: "My App"))
+
+struct Greet: Codable, Sendable { var name: String }
+app.commands.register("greet") { (args: Greet) in "Hello \(args.name)" }
+
+app.emit("tick", Date.now.description)   // Swift → JS event
+app.run()
+```
+
+```js
+const text = await wings.invoke("greet", { name: "Chris" });   // JS → Swift, typed via Codable
+wings.listen("tick", (time) => console.log(time));             // events from Swift
+```
+
+## Status
+
+Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
+
+- [x] Typed commands (`Codable` in/out, async, errors as `{ code, message }`)
+- [x] Events from Swift to JS
+- [x] `wings://app/` scheme serving the frontend folder (path traversal blocked, `application/wasm` MIME type)
+- [x] Web Inspector toggle, self-test mode in the demo
+- [ ] `@Command` macro instead of closures, generated TypeScript types
+- [ ] Capabilities: per-window allowlist of commands
+- [ ] Swift→Wasm frontend template (ElementaryUI / JavaScriptKit)
+- [ ] Linux host (WebKitGTK), Windows host (WebView2)
+- [ ] Plugins (dialogs, file system, tray), app bundling
+
+## Layout
+
+| Path | What |
+|---|---|
+| `Sources/Wings/Bridge` | Platform-independent core: `CommandRegistry`, wire format, `wings-bridge.js` |
+| `Sources/Wings/Host` | Hosts: `AssetResolver` (shared), `WingsApp+macOS` (AppKit + WKWebView) |
+| `Sources/WingsDemo` | Demo app with a plain HTML frontend |
+
+## Run
+
+```sh
+swift run WingsDemo                     # opens the demo window
+WINGS_SELFTEST=1 swift run WingsDemo    # drives the bridge from page JS, prints results, exits
+swift test
+```
