@@ -5,7 +5,8 @@ Commands). Das Alleinstellungsmerkmal gegenüber Tauri/Wails: **Frontend und Bac
 das Frontend als WebAssembly, mit geteilten `Codable`-Typen.
 
 Die Aufgaben stehen als Karten auf dem Board des Projekts in Git Cockpit (und als GitHub-Issues).
-Diese Datei erklärt die Reihenfolge und die Entscheidungen dahinter.
+Diese Datei erklärt die Reihenfolge und die Entscheidungen dahinter. Kontext für die Arbeit: `CLAUDE.md`,
+Teststrategie: `docs/TESTING.md`, Recherche: `docs/research/`.
 
 ## Reihenfolge und warum
 
@@ -33,21 +34,28 @@ Diese Datei erklärt die Reihenfolge und die Entscheidungen dahinter.
 ## Meilensteine
 
 ### M1 – Fundament
-- Sicherheit der Brücke: Herkunft prüfen, Navigation auf fremde Seiten sperren, CSP-Vorgabe
-- Dev-Modus: Frontend von einem Dev-Server (z. B. Vite) laden, Reload bei Änderungen
-- Events JS → Swift (`wings.emit`) und Streams (AsyncSequence → JS)
-- Binärdaten effizient übertragen (über `wings://ipc/` statt Base64 in JSON)
-- CI mit GitHub Actions (macOS: Build, Tests, Selbsttest)
+Reihenfolge innerhalb von M1 (Abhängigkeiten zuerst):
+
+1. #22 Test-Grundlage: `InvokeRequest` + Dispatcher mit Herkunft und Invoke-Key
+2. #1 Brücke absichern: Herkunft prüfen, fremde Navigation sperren, CSP
+3. #23 Property-Tests für Escaping mit JavaScriptCore
+4. #24 Seiten-Testläufer: JS-Specs in der echten Webview
+5. #5 CI mit GitHub Actions (führt Unit-, Property- und Seiten-Tests aus)
+6. #2 Dev-Modus: Frontend von Dev-Server laden
+7. #3 Events JS → Swift und Streams
+8. #4 Binärdaten über `wings://ipc/`
 
 ### M2 – Swift-Frontend mit WebAssembly
 - Swift SDK für Wasm einrichten, Toolchain-Versionen festhalten
 - Vorlage: ElementaryUI-Frontend, das in den Frontend-Ordner gebaut wird
 - Geteilte Typen: ein Target, das für Host und Wasm kompiliert (Codable-Modelle)
 - Typisierter Swift-Client im Frontend (`try await Wings.invoke(Greet(name:))`)
-- Messen: Bundle-Größe, Startzeit, Build-Zeit – Entscheidung, ob der Weg trägt
+- Benchmarks (#25): Start, Größe, Speicher, IPC-Durchsatz
+- Messen: Bundle-Größe, Startzeit, Build-Zeit – Entscheidung, ob der Weg trägt (#10)
 
 ### M3 – Entwicklerkomfort
 - `@Command`-Makro für Funktionen, `@Commands` für Typen
+- `wings-mocks.js` zum Testen von Frontends ohne Host (#26)
 - TypeScript-Typen (`wings.d.ts`) aus den Command-Signaturen generieren
 - CLI `wings`: `new`, `dev`, `build`
 - `.app`-Bundling (Info.plist, Icon, Signieren; Notarisierung später)

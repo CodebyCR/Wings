@@ -1,0 +1,81 @@
+# Wings – Kontext für die Arbeit an diesem Repo
+
+Desktop-Apps mit Web-UI und Swift-Kern, nach dem Tauri-Prinzip: System-Webview statt mitgeliefertem
+Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsmerkmal: **auch das
+Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
+
+- GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #22, dann #1**
+- Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
+- Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
+
+## Aufgaben verwalten
+
+Die To-Do-Liste lebt an zwei verknüpften Stellen:
+
+1. **Board in Git Cockpit** (Projekt „Wings“, `codebycr/wings`) – Spalten Backlog / To Do / In Progress / Done.
+2. **GitHub-Issues** im Repo, Label = Meilenstein (`M1` … `M5`), Titel mit `[M1]`-Präfix.
+
+Jede Karte ist mit ihrem Issue verknüpft. Zugriff über den MCP-Server von Git Cockpit:
+
+```sh
+# Binary bauen (einmalig): im Git-Cockpit-Repo
+cd /Volumes/Code/Swift/Git-Cockpit/Git-Cockpit/GitCockpitCore && swift build --product gitcockpit
+# MCP auf stdio (JSON-RPC, eine Nachricht pro Zeile); für Issues: GITHUB_TOKEN=$(gh auth token)
+.build/out/Products/Debug/gitcockpit mcp
+```
+
+Nützliche Tools: `get_project` (`project: "codebycr/wings"`), `add_card`, `update_card`
+(`status`: backlog|todo|in_progress|done), `create_issue_from_card` (`labels: ["M1"]`),
+`sync_issue_status`. Ohne MCP: `gitcockpit list wings` bzw. `gh issue list`.
+
+Ablauf pro Aufgabe: Karte auf `in_progress` → Branch `issue-<nr>-<kurz>` → umsetzen mit Tests →
+PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_status`).
+
+## Architektur
+
+| Pfad | Inhalt | Regel |
+|---|---|---|
+| `Sources/Wings/Bridge` | `CommandRegistry`, `BridgeMessage` (Wire-Format), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
+| `Sources/Wings/Host` | `AssetResolver` (geteilt), `WingsApp+macOS` (AppKit + WKWebView) | je Plattform ein Host |
+| `Sources/WingsDemo` | Demo-App, Frontend in `Frontend/` | Selbsttest über `WINGS_SELFTEST=1` |
+
+Ablauf eines Aufrufs: `wings.invoke(name, args)` → `webkit.messageHandlers.wings.postMessage`
+(`WKScriptMessageHandlerWithReply`) → `BridgeMessage.reply` → `CommandRegistry.invoke` → JSON
+`{ok, value}` / `{ok:false, error:{code,message}}` zurück an das Promise.
+Events: `WingsApp.emit` → `evaluateJavaScript("window.wings?._emit(…)")`.
+Assets: Schema `wings://app/<pfad>` → `AssetResolver` (Pfad-Traversal blockiert, MIME inkl. `application/wasm`).
+
+## Entscheidungen (mit Grund)
+
+- **macOS 15 Minimum**: `CommandRegistry` nutzt Typed Throws in Funktionstypen; deren Runtime gibt es erst ab macOS 15.
+- **Eigenes Schema statt `file://`**: saubere Herkunft für Sicherheitsprüfungen, korrekte MIME-Typen (Wasm-Streaming).
+- **Closures zuerst, Makro später** (M3): API erst stabilisieren, dann `@Command` generieren lassen.
+- **Swift→Wasm früh prüfen** (M2 vor M3): größtes Risiko; Ergebnis kann die Prioritäten ändern.
+- **Tests mit echtem Seiten-JavaScript**: macOS hat keinen WebDriver für WKWebView (Tauri braucht dafür einen
+  kommerziellen Treiber), daher ein eingebauter Testläufer über `callAsyncJavaScript` (siehe docs/TESTING.md).
+
+## Befehle
+
+```sh
+swift build
+swift test
+swift run WingsDemo                                  # Fenster öffnen
+WINGS_SELFTEST=1 swift run WingsDemo; echo $?        # Brücke Ende-zu-Ende prüfen, 0 = ok
+```
+
+Toolchain zum Zeitpunkt des Prototyps: Swift 6.4.2, macOS 27, `swift-tools-version: 6.2`.
+Noch kein Swift SDK für Wasm installiert (Aufgabe in M2).
+
+## Fallstricke
+
+- Aus einem Hintergrundprozess gestartet, holt macOS das Fenster nicht nach vorn (Stage Manager zeigt nur
+  ein Vorschaubild; `screencapture -l` liefert dann ~87×107 px). Zum Prüfen den Selbsttest verwenden.
+- Payloads gehen als JSON-String über die Brücke (`arguments` ist ein String), damit Swift exakt das
+  dekodiert, was `JSON.stringify` erzeugt hat, statt WebKits Objekt-Bridging.
+
+## Konventionen
+
+- Code, Kommentare, README: Englisch. Commits, Roadmap, Karten/Issues: Deutsch.
+- Swift Testing (`@Test`, `#expect`), keine XCTest.
+- Jede Änderung an Brücke, Schema oder Sicherheit: Unit-Test **und** ein Fall im Seiten-Testläufer.
