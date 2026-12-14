@@ -229,9 +229,20 @@ public enum PageTestRunner {
                 error: "timed out after \(Int(timeout)) s" + tail(of: collected.text)
             )
         }
+        // Don't read to the end of the pipe: the webview's helper processes (WebKitGTK) inherit it and
+        // may hold it open after the app exited. The result line is all we need; give it a moment.
+        let deadline = Date().addingTimeInterval(2)
+        while !hasResultLine(collected.text), Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.01)
+        }
         output.fileHandleForReading.readabilityHandler = nil
-        collected.append(output.fileHandleForReading.readDataToEndOfFile())
         return result(file: file, output: collected.text, durationMs: elapsed())
+    }
+
+    /// The marker line has arrived completely (it ends with a newline).
+    static func hasResultLine(_ output: String) -> Bool {
+        guard let marker = output.range(of: resultMarker, options: .backwards) else { return false }
+        return output[marker.upperBound...].contains(where: \.isNewline)
     }
 
     /// Turns the child's output into a result: the marker line carries the JSON list of tests.

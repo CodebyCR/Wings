@@ -19,7 +19,7 @@ Plattformunabhängiger Kern ohne Fenster:
 - Bridge über fetch (`BridgeOverFetchTests`): Command-Aufruf, Key/Herkunft/Format, Routing, Events in
   Ankunftsreihenfolge, `WINGS_TRANSPORT`.
 - **Linux:** Alles bis auf die JavaScriptCore-Tests läuft auch unter Linux (CI `linux.yml`; lokal
-  `container run --rm -v "$PWD":/src -w /src docker.io/library/swift:6.4.3-noble swift test --scratch-path /tmp/b`).
+  `Scripts/linux/run.sh swift test` mit Apple `container`).
 - Events und Streams (`EventsAndStreamsTests`): typisierte Listener, Abmelden, Dekodierfehler, Namensregel;
   Streams bis zum Ende, Abbruch beendet die Sequenz (`onTermination` = cancelled), auch mitten im Warten,
   `cancelAll`, Fehler schließen den Stream, gleichzeitiges `next` → `stream_busy`, Limit; alle Nachrichtenarten
@@ -46,7 +46,11 @@ WINGS_SELFTEST=1 swift run WingsDemo                       # alle Specs in Tests
 WINGS_PAGE_TESTS=Tests/PageSpecs/csp.js swift run WingsDemo # einzelne Dateien/Ordner, kommagetrennt
 WINGS_PAGE_REPORT=report.json WINGS_PAGE_TIMEOUT=30 …      # JSON-Bericht, Sekunden pro Spec
 WINGS_TRANSPORT=fetch WINGS_SELFTEST=1 swift run WingsDemo # dieselben Specs über fetch (wie Linux/Windows)
+Scripts/linux/run.sh Scripts/linux/page-tests.sh           # alle Specs unter Linux (WebKitGTK, Xvfb)
 ```
+
+Unter Linux laufen alle Specs in WebKitGTK unter Xvfb. `host.platform` („macos“, „linux“, „windows“) trennt
+Prüfungen, die nur ein Toolkit kann (Titelleisten-Stile gibt es nur auf macOS).
 
 - **Frische App pro Spec:** Der Läufer startet die App je Spec als Kindprozess (`WINGS_PAGE_SPEC=<datei>`),
   Zeitlimit pro Spec (Standard 30 s, danach `terminate`/`SIGKILL`), Exit-Code 0 nur wenn alles grün.

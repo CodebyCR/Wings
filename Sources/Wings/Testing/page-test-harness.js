@@ -62,6 +62,8 @@ const eventually = async (fn, { timeout = 2000, interval = 25 } = {}) => {
 const host = Object.freeze({
   /** True when the page comes from a dev server (`WINGS_DEV_URL`) instead of `wings://app`. */
   devMode: location.protocol !== "wings:",
+  /** "macos", "linux" or "windows": for checks that only one toolkit can make (e.g. title bar styles). */
+  platform: /Macintosh/.test(navigator.userAgent) ? "macos" : /Windows/.test(navigator.userAgent) ? "windows" : "linux",
   /** URLs handed to `WingsApp.openExternally` (recorded instead of opening a browser). */
   openedExternally: () => wings.invoke("__wings_test_openedExternally"),
   /** Number of streams Swift still holds open for this page. */

@@ -96,7 +96,8 @@ public struct WebViewSetup: Sendable {
 }
 
 /// A JavaScript exception from `PlatformWindow.evaluate`, with the message the page threw.
-public struct JavaScriptError: Error, CustomStringConvertible {
+public struct JavaScriptError: Error, CustomStringConvertible, LocalizedError {
     public let message: String
     public var description: String { message }
+    public var errorDescription: String? { message }
 }

@@ -68,14 +68,25 @@ let package = Package(
         .executableTarget(name: "WingsCommandLine", dependencies: ["WingsCLI", "CWingsSupport"]),
         // stdio helpers Swift 6 can't express portably (Glibc's `stdout` is a mutable C global).
         .target(name: "CWingsSupport"),
+        // Linux host: WebKitGTK 6.0 (GTK 4) via pkg-config, plus C glue for macros and the main queue.
+        .systemLibrary(
+            name: "CWebKitGTK",
+            pkgConfig: "webkitgtk-6.0",
+            providers: [.apt(["libwebkitgtk-6.0-dev"])]
+        ),
+        .target(name: "CWingsGTK", dependencies: [.target(name: "CWebKitGTK", condition: .when(platforms: [.linux]))]),
         .target(
             name: "Wings",
-            dependencies: ["WingsShared", "CWingsSupport"],
+            dependencies: [
+                "WingsShared", "CWingsSupport",
+                .target(name: "CWebKitGTK", condition: .when(platforms: [.linux])),
+                .target(name: "CWingsGTK", condition: .when(platforms: [.linux])),
+            ],
             resources: [.copy("Bridge/wings-bridge.js"), .copy("Testing/page-test-harness.js")]
         ),
         .executableTarget(
             name: "WingsDemo",
-            dependencies: ["Wings"],
+            dependencies: ["Wings", .target(name: "CWebKitGTK", condition: .when(platforms: [.linux]))],
             resources: [.copy("Frontend")]
         ),
         .testTarget(name: "WingsTests", dependencies: ["Wings", "WingsAPI"]),

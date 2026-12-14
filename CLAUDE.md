@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: M4, #17 (Linux-Host mit WebKitGTK)** (M1–M3 und #16 erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: M4, #18 (Windows-Host mit WebView2)** (M1–M3, #16, #17 erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -44,7 +44,8 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | `WingsClient/` | Nur die Wasm-Tests des Clients (eigenes Paket, nutzt das Haupt-Paket per Pfad) | `Scripts/test-wings-client.sh` |
 | `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `NavigationPolicy` + `ContentSecurityPolicy`, `DevServer` (Dev-Modus), `EventHub` (Events JS → Swift), `StreamTable` (Streams), `BinaryIPC` (`wings://ipc`: Bridge-Nachrichten per fetch + Binär-Commands), `IPCEndpoint` (Annahme aller Aufrufe, Event-Reihenfolge), `BridgeMessage` (Wire-Format, `BridgeTransport`), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
 | `Sources/Wings/Host` | `Platform`/`PlatformWindow`/`PlatformWindowDelegate`/`WebViewSetup` (Naht zum Toolkit), `WingsApp` (App, Fenster-Verwaltung, Test-Hooks), `WingsWindow` (je Fenster Bridge, Scheme, Streams), `AppScheme` (beantwortet alle `wings://`-Requests), `WindowOptions`, `AssetResolver`, `StandardOutput` | **plattformunabhängig**, baut und testet unter Linux |
-| `Sources/Wings/Platforms` | `macOS/` (`MacPlatform`: NSApplication, Menüleiste, Test-Hooks; `MacWindow`: NSWindow + WKWebView + Script-/Scheme-/Navigation-Handler; `MenuBar`), `UnsupportedPlatform` (Linux/Windows bis #17/#18: baut, `run()` beendet mit Hinweis) | je Plattform nur Bytes und Ereignisse durchreichen |
+| `Sources/Wings/Platforms` | `macOS/` (`MacPlatform`: NSApplication, Menüleiste, Test-Hooks; `MacWindow`: NSWindow + WKWebView + Script-/Scheme-/Navigation-Handler; `MenuBar`), `Linux/` (`LinuxPlatform`: GtkApplication, GMenu-Menüleiste mit Accelerators, Scheme auf WebKits Default-Kontext; `LinuxWindow`: GtkApplicationWindow + WebKitWebView, Scheme-Requests per Web-View geroutet, `decide-policy`, JS über `call_async_javascript_function`), `UnsupportedPlatform` (Windows bis #18) | je Plattform nur Bytes und Ereignisse durchreichen |
+| `Sources/CWebKitGTK`, `Sources/CWingsGTK` | Linux: System-Bibliothek `webkitgtk-6.0` (pkg-config) und C-Glue (Dispatch-Hauptqueue in der GLib-Schleife, `g_signal_connect`); auf anderen Plattformen leer | nur `.when(platforms: [.linux])` |
 | `Sources/CWingsSupport` | C-Helfer: `stdout` zeilenweise puffern/flushen (Glibcs `stdout` ist für Swift 6 eine unsichere globale Variable) | |
 | `Sources/Wings/Testing` | `PageTestRunner` + `page-test-harness.js` (Seiten-Testläufer) | nur Foundation |
 | `Sources/WingsDemo` | Demo-App, Frontend in `Frontend/` | |
@@ -292,8 +293,19 @@ Größen (ohne Debug-Infos): reine Standardbibliothek 5,7 MB, `FoundationEssenti
 - Glibcs `stdout` ist eine veränderliche C-Globale: Swift 6 verweigert den Zugriff (auch mit
   `@preconcurrency import Glibc` oder `nonisolated(unsafe)`) → `CWingsSupport`.
 - Foundation unter Linux hängt an `URL(fileURLWithPath:)` vorhandener Ordner ein „/“ an, macOS nicht.
-- Linux lokal: Apple `container` (`container system start`), Image `swift:6.4.3-noble`, eigenes
-  `--scratch-path`, damit das macOS-`.build` unberührt bleibt (Befehl in `.github/workflows/linux.yml`).
+- Linux lokal: `Scripts/linux/run.sh <befehl>` (Apple `container`, Image aus `Scripts/linux/Dockerfile`:
+  Swift 6.4.3 + WebKitGTK 6.0 + Xvfb; `.build-linux` über `/src/.build` gemountet). Seiten-Tests:
+  `Scripts/linux/run.sh Scripts/linux/page-tests.sh [spec…]`. Laufende Container nur gezielt per ID stoppen.
+- **Linux-Host:** Swifts Main-Actor läuft über die Dispatch-Hauptqueue; GTK hat seine eigene GLib-Schleife →
+  `wings_gtk_attach_main_queue` hängt das eventfd der Queue als GLib-Quelle ein (sonst laufen `@MainActor`-Tasks nie).
+  Transport `.fetch` (WebKitGTKs Message-Handler nennt keinen Frame/keine Herkunft, Karte 81); `decide-policy`
+  kennt keinen Frame → alles als Hauptframe, fremde iframes stoppt die CSP. WebKitGTK blockiert Popups aus
+  Skripten → `javascript-can-open-windows-automatically` an (wie WKWebView: Policy entscheidet). Kein Key-Fenster
+  ohne Window-Manager (Xvfb) → `frontWindow` merkt das zuletzt geöffnete/fokussierte. Titelleisten-Stile gibt es
+  nicht (Standardleiste), `transparent` nur als Web-View-Hintergrund. Container: kein Bubblewrap-Sandbox und kein
+  A11y-Bus → `page-tests.sh` setzt `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS`, `GTK_A11Y=none` (nur für Tests).
+- WebKits Hilfsprozesse erben stdout des Kindprozesses: der Seiten-Testläufer liest nur bis zur Ergebniszeile,
+  nicht bis EOF (sonst hängt er unter Linux).
 - Ohne `NSApp.mainMenu` (mit Bearbeiten-Menü) erreichen ⌘C/⌘V/⌘A die Web-View nicht.
 - macOS-Dateisystem unterscheidet keine Groß-/Kleinschreibung: ein Target `wings` neben `Wings` landet im
   selben Ordner (`Sources/wings` = `Sources/Wings`).
