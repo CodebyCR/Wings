@@ -1,0 +1,12 @@
+{
+  "name": "wings-demo-dev-server",
+  "private": true,
+  "description": "Vite dev server for WingsDemo's frontend (dev mode with hot reload).",
+  "type": "module",
+  "scripts": {
+    "dev": "vite"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  }
+}

@@ -76,6 +76,14 @@ struct PageTestRunnerTests {
         #expect(report.passed == 2)
         #expect(report.failed == 2)
         #expect(!PageTestRunner.Report(specs: []).ok) // no specs is a failure, not a pass
+
+        let withSkip = PageTestRunner.Report(specs: [.init(file: "d", ok: true, durationMs: 1, tests: [
+            .init(name: "4", ok: true), .init(name: "5", ok: true, skipped: "dev mode"),
+        ])])
+        #expect(withSkip.ok)
+        #expect(withSkip.passed == 1)
+        #expect(withSkip.skipped == 1)
+        #expect(withSkip.failed == 0)
     }
 
     @Test func embedsTheSpecInTheHarness() {

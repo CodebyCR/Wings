@@ -2,8 +2,12 @@
 // (`callAsyncJavaScript`), so the spec can use `await` at the top level. Not subject to the CSP.
 const __wingsTests = [];
 
-/** Registers a test. `options.timeout` in ms (default 10 000). */
-const test = (name, fn, options = {}) => __wingsTests.push({ name, fn, timeout: options.timeout ?? 10000 });
+/**
+ * Registers a test. `options.timeout` in ms (default 10 000); `options.skip`: a reason (string) or
+ * `true` to report the test as skipped instead of running it.
+ */
+const test = (name, fn, options = {}) =>
+  __wingsTests.push({ name, fn, timeout: options.timeout ?? 10000, skip: options.skip });
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -48,6 +52,8 @@ const eventually = async (fn, { timeout = 2000, interval = 25 } = {}) => {
 
 /** What the host did outside the page while testing. */
 const host = Object.freeze({
+  /** True when the page comes from a dev server (`WINGS_DEV_URL`) instead of `wings://app`. */
+  devMode: location.protocol !== "wings:",
   /** URLs handed to `WingsApp.openExternally` (recorded instead of opening a browser). */
   openedExternally: () => wings.invoke("__wings_test_openedExternally"),
 });
@@ -55,7 +61,11 @@ const host = Object.freeze({
 /*__WINGS_SPEC__*/
 
 const __wingsResults = [];
-for (const { name, fn, timeout } of __wingsTests) {
+for (const { name, fn, timeout, skip } of __wingsTests) {
+  if (skip) {
+    __wingsResults.push({ name, ok: true, skipped: skip === true ? "skipped" : String(skip) });
+    continue;
+  }
   const start = performance.now();
   try {
     await Promise.race([

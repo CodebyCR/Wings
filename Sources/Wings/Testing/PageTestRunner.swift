@@ -35,12 +35,15 @@ public enum PageTestRunner {
         public var ok: Bool
         public var error: String?
         public var ms: Int?
+        /// Why the test didn't run (`test(name, fn, { skip: "reason" })`); counts as neither passed nor failed.
+        public var skipped: String?
 
-        public init(name: String, ok: Bool, error: String? = nil, ms: Int? = nil) {
+        public init(name: String, ok: Bool, error: String? = nil, ms: Int? = nil, skipped: String? = nil) {
             self.name = name
             self.ok = ok
             self.error = error
             self.ms = ms
+            self.skipped = skipped
         }
     }
 
@@ -57,13 +60,15 @@ public enum PageTestRunner {
         public var ok: Bool
         public var passed: Int
         public var failed: Int
+        public var skipped: Int
         public var specs: [SpecResult]
 
         public init(specs: [SpecResult]) {
             self.specs = specs
             let tests = specs.flatMap(\.tests)
-            passed = tests.filter(\.ok).count
-            failed = tests.count - passed + specs.filter { $0.error != nil }.count
+            skipped = tests.filter { $0.skipped != nil }.count
+            passed = tests.filter { $0.ok && $0.skipped == nil }.count
+            failed = tests.filter { !$0.ok }.count + specs.filter { $0.error != nil }.count
             ok = !specs.isEmpty && specs.allSatisfy(\.ok)
         }
     }
@@ -112,7 +117,7 @@ public enum PageTestRunner {
             print(summary(of: result))
         }
         let report = Report(specs: results)
-        print("Page tests: \(report.passed) passed, \(report.failed) failed, \(results.count) specs.")
+        print("Page tests: \(report.passed) passed, \(report.failed) failed, \(report.skipped) skipped, \(results.count) specs.")
 
         if let path = environment[reportVariable] {
             let encoder = JSONEncoder()
@@ -194,7 +199,11 @@ public enum PageTestRunner {
     static func summary(of spec: SpecResult) -> String {
         var lines = ["\(spec.ok ? "✔" : "✘") \(URL(fileURLWithPath: spec.file).lastPathComponent) (\(spec.durationMs) ms)"]
         for test in spec.tests {
-            lines.append("    \(test.ok ? "✔" : "✘") \(test.name)" + (test.error.map { " – \($0)" } ?? ""))
+            if let reason = test.skipped {
+                lines.append("    ↷ \(test.name) – skipped: \(reason)")
+            } else {
+                lines.append("    \(test.ok ? "✔" : "✘") \(test.name)" + (test.error.map { " – \($0)" } ?? ""))
+            }
         }
         if let error = spec.error { lines.append("    ✘ \(error)") }
         return lines.joined(separator: "\n")

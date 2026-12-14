@@ -41,7 +41,10 @@ WINGS_PAGE_REPORT=report.json WINGS_PAGE_TIMEOUT=30 …      # JSON-Bericht, Sek
 - **Spec-Format:** einfaches JavaScript, läuft als Rumpf einer async-Funktion in der Seite
   (`callAsyncJavaScript`, nicht von der CSP betroffen). Helfer: `test(name, fn, {timeout})` (Standard 10 s),
   `expect(label, actual, expected)`, `assert`, `rejects(promise)`, `eventually(fn, {timeout, interval})`,
-  `sleep`, `host.openedExternally()` (im Test aufgezeichnete Links statt Browser).
+  `sleep`, `host.openedExternally()` (im Test aufgezeichnete Links statt Browser), `host.devMode`.
+  Überspringen: `test(name, fn, { skip: "Grund" })` – zählt im Bericht als `skipped`, nicht als bestanden.
+- **Dev-Modus:** dieselben Specs mit `WINGS_DEV_URL=http://localhost:5173` gegen Vite; `csp.js` überspringt
+  sich dort (Stand #2: 10 bestanden, 3 übersprungen).
 - **Specs heute:** `bridge.js` (Rundreisen, Fehlercodes, Events, API), `security.js` (Invoke-Key, iframes,
   Navigation), `csp.js` (`eval`, Inline-Skripte, Violation-Event).
 - Fehler ohne Ergebnis werden als Spec-Fehler gemeldet: Syntaxfehler, Absturz, Zeitlimit, Spec ohne Tests,

@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #2** (#22, #1, #23, #24, #5 erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #3** (#22, #1, #23, #24, #5, #2 erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -36,10 +36,11 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 
 | Pfad | Inhalt | Regel |
 |---|---|---|
-| `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `NavigationPolicy` + `ContentSecurityPolicy`, `BridgeMessage` (Wire-Format), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
+| `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `NavigationPolicy` + `ContentSecurityPolicy`, `DevServer` (Dev-Modus), `BridgeMessage` (Wire-Format), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
 | `Sources/Wings/Host` | `AssetResolver` (geteilt), `WingsApp+macOS` (AppKit + WKWebView) | je Plattform ein Host |
 | `Sources/Wings/Testing` | `PageTestRunner` + `page-test-harness.js` (Seiten-Testläufer) | nur Foundation |
 | `Sources/WingsDemo` | Demo-App, Frontend in `Frontend/` | |
+| `Tools/demo-dev-server` | Vite für das Demo-Frontend (Dev-Modus), `node_modules` ignoriert | Cache in `node_modules/.vite` |
 | `Tests/PageSpecs` | JS-Specs für die echte Webview (gegen WingsDemo) | Helfer siehe docs/TESTING.md |
 
 Ablauf eines Aufrufs: `wings.invoke(name, args)` → `webkit.messageHandlers.wings.postMessage`
@@ -54,6 +55,10 @@ Navigation: `NavigationPolicy` – eigene Herkunft bleibt im Fenster; http(s)/ma
 neuem Fenster (`target="_blank"`) → `WingsApp.openExternally` (Standard: Browser); alles andere abgebrochen,
 iframes nur eigene Herkunft oder `about:blank`/`about:srcdoc`. CSP: `ContentSecurityPolicy.default` als Header
 jeder `wings://app`-Antwort (`WindowOptions.contentSecurityPolicy`); andere Hosts auf `wings://` → 404.
+Dev-Modus: `WindowOptions.devServerURL` oder `WINGS_DEV_URL` → Fenster lädt vom Dev-Server, dessen Herkunft
+(exakt Schema/Host/Port) zusätzlich für Dispatcher und Navigation erlaubt; nur im Debug-Build (`#if DEBUG`
+in Wings), Release ignoriert sie mit Meldung. CSP gilt dort nicht (Vite liefert die Seite); `csp.js`
+überspringt sich (`host.devMode`).
 Assets: Schema `wings://app/<pfad>` → `AssetResolver` (Pfad-Traversal blockiert, MIME inkl. `application/wasm`).
 
 ## Entscheidungen (mit Grund)
@@ -73,6 +78,8 @@ swift test
 swift run WingsDemo                                  # Fenster öffnen
 WINGS_SELFTEST=1 swift run WingsDemo; echo $?        # Seiten-Tests (Tests/PageSpecs), 0 = ok
 WINGS_PAGE_TESTS=Tests/PageSpecs/csp.js swift run WingsDemo   # einzelne Spec
+(cd Tools/demo-dev-server && npm run dev) &                  # Vite, dann:
+WINGS_DEV_URL=http://localhost:5173 swift run WingsDemo      # Dev-Modus; mit WINGS_SELFTEST=1 Seiten-Tests dort
 ```
 
 CI (`.github/workflows/ci.yml`, bei PRs und Pushes auf `main`): ein macOS-Job mit Build, `swift test` und den
@@ -104,6 +111,8 @@ Noch kein Swift SDK für Wasm installiert (Aufgabe in M2).
 - Mehrere `location`-Zuweisungen direkt hintereinander: nur die letzte erreicht den Navigation-Delegate.
 - Eine Spec, die auf ein nie erfüllbares Promise wartet, hängt nicht: WebKit verwirft den
   `callAsyncJavaScript`-Aufruf nach ~3 s („no longer reachable“), der Läufer meldet das als Spec-Fehler.
+- Vite legt seinen Cache sonst als `.vite/` im Root an – beim Demo-Frontend landete er so in den
+  SwiftPM-Ressourcen. Deshalb `cacheDir` in `vite.config.js`.
 - Payloads gehen als JSON-String über die Brücke (`arguments` ist ein String), damit Swift exakt das
   dekodiert, was `JSON.stringify` erzeugt hat, statt WebKits Objekt-Bridging.
 

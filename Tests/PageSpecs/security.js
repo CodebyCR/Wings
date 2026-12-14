@@ -28,6 +28,7 @@ test("doesn't load foreign pages in an iframe", async () => {
 });
 
 test("hands web links to the browser and stays", async () => {
+  const origin = location.origin;
   location.href = "https://example.com/page-test";
   await eventually(async () => (await host.openedExternally()).includes("https://example.com/page-test"));
 
@@ -38,6 +39,6 @@ test("hands web links to the browser and stays", async () => {
 
   location.href = "file:///etc/hosts";
   await sleep(300);
-  expect("origin", location.origin, "wings://app");
+  expect("origin", location.origin, origin);
   expect("nothing else opened", (await host.openedExternally()).length, 2);
 });
