@@ -81,6 +81,15 @@ Seiten-Tests (`WINGS_SELFTEST=1`); der JSON-Bericht liegt als Artefakt `page-tes
 macOS 26.7 – und prüft damit die Untergrenzen mit. Seiten-Tests laufen dort ohne Weiteres (Runner hat eine
 GUI-Sitzung). Ein Push auf einen Feature-Branch allein startet keinen Lauf, erst der PR.
 
+Lokal mit `act` (ohne Docker, Schritte laufen direkt auf dem Mac, ~35 s):
+
+```sh
+act pull_request -W .github/workflows/ci.yml -P macos-26=-self-hosted --artifact-server-path /tmp/act-artifacts
+```
+
+Schritte, die den Host verändern würden (z. B. `setup-xcode` mit `sudo xcode-select`), tragen
+`if: ${{ !env.ACT }}`; lokal gilt das aktive Xcode.
+
 Toolchain zum Zeitpunkt des Prototyps: Swift 6.4.2, macOS 27, `swift-tools-version: 6.2`.
 Noch kein Swift SDK für Wasm installiert (Aufgabe in M2).
 
