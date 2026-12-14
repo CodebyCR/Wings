@@ -66,6 +66,11 @@ jobs:
         if: ${{ inputs.example }}
         run: Scripts/build-elementary-example.sh
 
+      - name: Shared types of the example (host side, Codable wire format)
+        if: ${{ inputs.example }}
+        working-directory: Examples/ElementaryCounter/Shared
+        run: swift test
+
       - name: Page tests of the ElementaryUI example
         if: ${{ inputs.example }}
         working-directory: Examples/ElementaryCounter/Host

@@ -48,7 +48,8 @@ Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 - [ ] Capabilities: per-window allowlist of commands
 - [x] Swift SDK for WebAssembly pinned (`.swift-version`), checked in CI
 - [x] Swift→Wasm frontend example (ElementaryUI / JavaScriptKit), page-tested in CI
-- [ ] Shared `Codable` types between host and Wasm, typed Swift client for commands
+- [x] Shared types between host and Wasm (example)
+- [ ] Typed Swift client for commands in the Wasm frontend
 - [ ] Linux host (WebKitGTK), Windows host (WebView2)
 - [ ] Plugins (dialogs, file system, tray), app bundling
 
@@ -83,7 +84,10 @@ Import `FoundationEssentials`, not `Foundation`, in Wasm code: a hello world is 
 ### Example: frontend in Swift (ElementaryUI)
 
 `Examples/ElementaryCounter`: a counter written with [ElementaryUI](https://github.com/elementary-swift/elementary-ui),
-compiled to WebAssembly (Embedded Swift) and served from `wings://app` by a Wings host.
+compiled to WebAssembly (Embedded Swift) and served from `wings://app` by a Wings host. Event payloads and
+command results are defined once in `Shared/` and used on both sides (`Codable` on the host; Embedded Swift
+has no `Codable`, so the frontend converts to JavaScript objects until
+[swift-serialization](https://github.com/swiftlang/swift-serialization) works there).
 
 ```sh
 Scripts/build-elementary-example.sh                 # Frontend → Host/Sources/ElementaryCounter/Web/app
