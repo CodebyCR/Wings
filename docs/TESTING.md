@@ -51,19 +51,23 @@ WINGS_PAGE_REPORT=report.json WINGS_PAGE_TIMEOUT=30 …      # JSON-Bericht, Sek
   sich dort (Stand #2: 10 bestanden, 3 übersprungen).
 - **Specs heute:** `bridge.js` (Rundreisen, Fehlercodes, Events, API), `security.js` (Invoke-Key, iframes,
   Navigation), `csp.js` (`eval`, Inline-Skripte, Violation-Event), `events.js` (JS → Swift, Namensregel),
-  `streams.js` (bis zum Ende, `break`/Exception schließen in Swift – geprüft mit `host.openStreams()`,
+  `binary.js` (alle Body-Arten, 32 MB, Bild verarbeiten, Fehlercodes, Schlüssel), `streams.js` (bis zum Ende, `break`/Exception schließen in Swift – geprüft mit `host.openStreams()`,
   Fehler mittendrin und beim Start, parallel, `next()` ohne `await`).
 - Nicht automatisch testbar: Abbruch per `FinalizationRegistry` (GC lässt sich in der Seite nicht erzwingen)
   und per Neuladen (beendet den Spec-Kontext); die Swift-Seite (`cancelAll`) ist unit-getestet.
 - Fehler ohne Ergebnis werden als Spec-Fehler gemeldet: Syntaxfehler, Absturz, Zeitlimit, Spec ohne Tests,
   ein nie erfüllbares Promise (WebKit verwirft den Aufruf nach ~3 s).
-- Fensterlose Teile (Spec-Suche, Ergebniszeile, Bericht) in `PageTestRunnerTests`.
+- Fensterlose Teile (Spec-Suche, Ergebniszeile, Bericht) in `PageTestRunnerTests`; `wings://ipc` (CORS,
+  Herkunft, Schlüssel, Statuscodes) in `BinaryIPCTests`.
 - In CI (`.github/workflows/ci.yml`) auf `macos-26`; Bericht als Artefakt `page-test-report`.
   Lokal derselbe Workflow mit `act` (Befehl in CLAUDE.md).
 - Später (M4): auf Linux/Windows dieselben Specs zusätzlich über WebDriver
   (`WebKitWebDriver` bzw. `msedgedriver`).
 
-## Ebene 4 – Benchmarks (nach M2)
+## Ebene 4 – Benchmarks
+Erste Messung (IPC-Durchsatz binär vs. JSON/Base64) in [`BENCHMARKS.md`](BENCHMARKS.md), Spec in
+`Tests/PageBenchmarks` (nicht in der Standard-Suite, Release-Build). Tests dürfen Werte zurückgeben; sie
+erscheinen im Bericht als `result`. Geplant (nach M2, #25):
 Szenarien wie bei Tauri: `helloworld`, `cpu_intensive`, `files_transfer`. Messen: Startzeit bis
 `didFinish`, Binärgröße, maximaler RSS (`/usr/bin/time -l`), IPC-Rundreisen pro Sekunde, Durchsatz
 großer Payloads (JSON vs. `wings://ipc/`). Ergebnisse als JSON versionieren, Vergleich mit Tauri.

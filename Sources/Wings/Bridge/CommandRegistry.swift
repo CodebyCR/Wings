@@ -46,6 +46,8 @@ public final class CommandRegistry: @unchecked Sendable {
     private let lock = NSLock()
     private var handlers: [String: RawHandler] = [:]
     private var streamHandlers: [String: RawStreamHandler] = [:]
+    typealias RawBinaryHandler = @Sendable (Data, BinaryPayload) async throws(CommandError) -> BinaryPayload
+    private var binaryHandlers: [String: RawBinaryHandler] = [:]
     private let decoder = JSONDecoder()
     private let encoder = JSONEncoder()
 
@@ -117,6 +119,52 @@ public final class CommandRegistry: @unchecked Sendable {
         _ handler: @escaping @Sendable () async throws -> Sequence
     ) where Sequence.Element: Encodable & Sendable {
         registerStream(name) { (_: NoArguments) in try await handler() }
+    }
+
+    /// Registers a binary command: the page sends raw bytes with
+    /// `wings.invokeBinary(name, body, args)` (body: Blob, ArrayBuffer, typed array or string) and gets a
+    /// `Blob` back. Small JSON `arguments` travel alongside. No Base64, no JSON around the bytes.
+    public func registerBinary<Arguments: Decodable & Sendable>(
+        _ name: String,
+        _ handler: @escaping @Sendable (Arguments, BinaryPayload) async throws -> BinaryPayload
+    ) {
+        let decoder = decoder
+        let raw: RawBinaryHandler = { (data: Data, body: BinaryPayload) async throws(CommandError) -> BinaryPayload in
+            let arguments: Arguments
+            do {
+                arguments = try decoder.decode(Arguments.self, from: data.isEmpty ? Data("{}".utf8) : data)
+            } catch {
+                throw .invalidArguments(name, error)
+            }
+            do {
+                return try await handler(arguments, body)
+            } catch let error as CommandError {
+                throw error
+            } catch {
+                throw .failed(name, error)
+            }
+        }
+        lock.withLock { binaryHandlers[name] = raw }
+    }
+
+    /// Convenience for binary commands without arguments.
+    public func registerBinary(
+        _ name: String,
+        _ handler: @escaping @Sendable (BinaryPayload) async throws -> BinaryPayload
+    ) {
+        registerBinary(name) { (_: NoArguments, body: BinaryPayload) in try await handler(body) }
+    }
+
+    /// Runs binary command `name`.
+    func invokeBinary(_ name: String, arguments: Data, body: BinaryPayload) async throws(CommandError) -> BinaryPayload {
+        guard let handler = lock.withLock({ binaryHandlers[name] }) else {
+            throw CommandError(code: "unknown_command", message: "No binary command named '\(name)' is registered.")
+        }
+        return try await handler(arguments, body)
+    }
+
+    public var binaryCommandNames: [String] {
+        lock.withLock { binaryHandlers.keys.sorted() }
     }
 
     public var commandNames: [String] {

@@ -34,6 +34,30 @@
     },
 
     /**
+     * Calls a binary Swift command with raw bytes (Blob, ArrayBuffer, typed array or string) over
+     * `wings://ipc/` – no JSON or Base64 around them. Resolves with a `Blob` (its `type` is the
+     * content type Swift set), rejects with `{ code, message }` like `invoke`.
+     */
+    async invokeBinary(name, body = new Uint8Array(0), args = {}) {
+      if (!handler) throw { code: "no_host", message: "Not running inside a Wings host." };
+      const headers = {
+        "X-Wings-Key": key,
+        "X-Wings-Arguments": encodeURIComponent(JSON.stringify(args)),
+      };
+      // WebKit drops Blob bodies on custom schemes (the handler gets 0 bytes), so send its bytes.
+      if (body instanceof Blob) {
+        if (body.type) headers["Content-Type"] = body.type;
+        body = await body.arrayBuffer();
+      } else if (!(typeof body === "string" || body instanceof ArrayBuffer || ArrayBuffer.isView(body))) {
+        throw new TypeError("invokeBinary: body must be a Blob, ArrayBuffer, typed array or string");
+      }
+      const response = await fetch(`wings://ipc/${encodeURIComponent(name)}`, { method: "POST", body, headers });
+      if (response.ok) return response.blob();
+      if (response.headers.get("X-Wings-Error")) throw await response.json();
+      throw { code: "ipc_failed", message: `wings://ipc answered ${response.status}` };
+    },
+
+    /**
      * Iterates a Swift stream command: `for await (const value of wings.stream(name, args))`.
      * Each `next()` fetches one element. Leaving the loop (`break`, `return`, an exception) cancels
      * the sequence in Swift. Rejects with `{ code, message }` like `invoke`.

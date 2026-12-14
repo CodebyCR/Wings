@@ -24,7 +24,12 @@ const text = await wings.invoke("greet", { name: "Chris" });   // JS → Swift, 
 wings.listen("tick", (time) => console.log(time));             // events from Swift
 await wings.emit("saved", { id: 1 });                          // events to Swift
 for await (const step of wings.stream("progress", { id: 1 })) { … }   // break cancels it in Swift
+const png = await wings.invokeBinary("thumbnail", file, { size: 256 });   // raw bytes ↔ Blob
 ```
+
+Binary commands (`app.commands.registerBinary(name) { (args: A, body: BinaryPayload) in … }`) move
+bytes over `fetch("wings://ipc/…")` instead of JSON: ~7× faster at 256 KB, ~17× at 32 MB than Base64
+in JSON ([measurements](docs/BENCHMARKS.md)). For small payloads plain `invoke` is faster.
 
 Event names use `A-Za-z0-9-/:_` (checked the same way in Swift and JS). Streams are pull based:
 each `next()` fetches one element, so Swift never buffers for a slow page; leaving the loop, dropping
@@ -36,6 +41,7 @@ Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 
 - [x] Typed commands (`Codable` in/out, async, errors as `{ code, message }`)
 - [x] Events in both directions, streams (`AsyncSequence` → `for await`) with cancellation
+- [x] Binary commands over `wings://ipc` (raw bytes, no Base64)
 - [x] `wings://app/` scheme serving the frontend folder (path traversal blocked, `application/wasm` MIME type)
 - [x] Web Inspector toggle, dev mode (Vite, hot reload), page tests in the real webview, CI
 - [ ] `@Command` macro instead of closures, generated TypeScript types
@@ -48,7 +54,7 @@ Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 
 | Path | What |
 |---|---|
-| `Sources/Wings/Bridge` | Platform-independent core: `CommandRegistry`, `Dispatcher`, `EventHub`, `StreamTable`, wire format, `wings-bridge.js` |
+| `Sources/Wings/Bridge` | Platform-independent core: `CommandRegistry`, `Dispatcher`, `EventHub`, `StreamTable`, `BinaryIPC`, wire format, `wings-bridge.js` |
 | `Sources/Wings/Host` | Hosts: `AssetResolver` (shared), `WingsApp+macOS` (AppKit + WKWebView) |
 | `Sources/WingsDemo` | Demo app with a plain HTML frontend |
 

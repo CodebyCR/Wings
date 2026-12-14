@@ -29,6 +29,6 @@ test("receives events from Swift", async () => {
 });
 
 test("exposes only the public bridge API", () => {
-  expect("keys", Object.keys(wings).join(), "invoke,stream,emit,listen,_emit");
+  expect("keys", Object.keys(wings).join(), "invoke,invokeBinary,stream,emit,listen,_emit");
   expect("frozen", Object.isFrozen(wings), true);
 });
