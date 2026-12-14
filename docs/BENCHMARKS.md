@@ -64,3 +64,36 @@ Stand 2026-12-14, Apple M4, macOS 27.2, je 9 frische App-Starts:
 - **Dev-Loop:** Kein Hot Reload für Swift; Änderung → ~8 s Build → Seite neu laden. JS mit Vite: sofort.
 - **Ökosystem jung:** ElementaryUI 0.10, swift-serialization 0.0.1, Embedded-Async ungeklärt; mehrere Umwege
   (WASI-Shim, Plugin-Sandbox, `Package.resolved`) waren nötig (Karten 39–53).
+
+## Wings gegen Tauri (#25)
+
+Tauris eigene Benchmarks (`bench/tests` in tauri-apps/tauri) als Wings-Apps nachgebaut (`Benchmarks/`): jede
+App beendet sich selbst, gemessen wird Start → Ende mit hyperfine, gleiche Parameter wie Tauri
+(`--warmup 3 --prepare "sleep 1"`). Tauri lokal gebaut (Commit f5702ed, Tauri 2.13.1 – derselbe Commit wie
+Tauris veröffentlichte Ergebnisse), beide auf derselben Maschine.
+
+```sh
+Scripts/run-benchmarks.sh [--tauri <ordner mit tauris bench_*-binaries>] [--runs N]   # → Benchmarks/results/<datum>.json
+```
+
+Stand 2026-12-14, Apple M4, macOS 27.2, 10 Läufe je App:
+
+| Szenario | Wings | Tauri | |
+|---|---|---|---|
+| hello_world (Seite lädt, Command beendet die App) | 0,212 s ± 0,004 | 0,227 s ± 0,005 | Wings 7 % schneller |
+| cpu_intensive (Web-Worker zählt Primzahlen bis 10⁷) | 1,218 s ± 0,016 | 1,223 s ± 0,019 | gleich (JS-Engine) |
+| 3mb_transfer (Command liest 3 MB, rohe Bytes zur Seite) | 0,252 s ± 0,003 | 0,265 s ± 0,006 | Wings 5 % schneller |
+| Binärgröße (ausführbare Datei) | 675 KB (+ 1–4 KB Ressourcen) | 3,3 MB | Wings ≈ 1/5 |
+| Speicher, Spitzen-RSS des App-Prozesses | 83–89 MB | 104–111 MB | Wings ≈ −20 % |
+
+Wings-spezifisch (`bench_ipc`, Median aus 5 Läufen): Start → `didFinish` 195 ms; `invoke` nacheinander
+14.300/s (≈ 70 µs Rundreise), mit 64 gleichzeitig 100.000/s; `emit` 44.000/s (geordnet, siehe Event-Reihenfolge).
+
+Einordnung:
+- Beide nutzen dieselbe System-Webview (WKWebView); Unterschiede kommen aus dem Host. Seiten- und JS-Last
+  (cpu_intensive) ist erwartungsgemäß gleich.
+- Tauris CI baut mit Rust nightly und `-Z build-std` (Binärgröße dort 2,87 MB); hier stabiles Rust 1.100, daher
+  3,3 MB. Wings' 675 KB enthalten Wings selbst; Swift-Runtime und Foundation liefert macOS.
+- **Speicher ohne WebKit-Hilfsprozesse:** WebContent/Networking/GPU laufen als eigene XPC-Prozesse und sind in
+  keiner der beiden Zahlen enthalten (Tauri misst unter macOS gar keinen Speicher).
+- Wings' Inline-Skripte stehen wegen der CSP in eigenen Dateien; sonst sind Seiten und Abläufe identisch.

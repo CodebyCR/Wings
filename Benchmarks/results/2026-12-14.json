@@ -1,0 +1,117 @@
+{
+ "binary_size": {
+  "tauri_3mb_transfer": {
+   "executable": 3367024,
+   "resources": 0
+  },
+  "tauri_cpu_intensive": {
+   "executable": 3367008,
+   "resources": 0
+  },
+  "tauri_hello_world": {
+   "executable": 3366992,
+   "resources": 0
+  },
+  "wings_3mb_transfer": {
+   "executable": 703824,
+   "resources": 1800
+  },
+  "wings_cpu_intensive": {
+   "executable": 691840,
+   "resources": 4104
+  },
+  "wings_hello_world": {
+   "executable": 691728,
+   "resources": 1631
+  }
+ },
+ "created_at": "2026-12-14T13:57:58Z",
+ "exec_time": {
+  "tauri_3mb_transfer": {
+   "max": 0.2737,
+   "mean": 0.2654,
+   "median": 0.267,
+   "min": 0.2562,
+   "runs": 10,
+   "stddev": 0.0059,
+   "system": 0.042,
+   "user": 0.1261
+  },
+  "tauri_cpu_intensive": {
+   "max": 1.2514,
+   "mean": 1.223,
+   "median": 1.2185,
+   "min": 1.2019,
+   "runs": 10,
+   "stddev": 0.0186,
+   "system": 0.0438,
+   "user": 0.1301
+  },
+  "tauri_hello_world": {
+   "max": 0.2309,
+   "mean": 0.2273,
+   "median": 0.2294,
+   "min": 0.2187,
+   "runs": 10,
+   "stddev": 0.0047,
+   "system": 0.0406,
+   "user": 0.1251
+  },
+  "wings_3mb_transfer": {
+   "max": 0.2585,
+   "mean": 0.2523,
+   "median": 0.2515,
+   "min": 0.2472,
+   "runs": 10,
+   "stddev": 0.0034,
+   "system": 0.0401,
+   "user": 0.1113
+  },
+  "wings_cpu_intensive": {
+   "max": 1.2344,
+   "mean": 1.2183,
+   "median": 1.226,
+   "min": 1.1876,
+   "runs": 10,
+   "stddev": 0.0162,
+   "system": 0.0414,
+   "user": 0.1149
+  },
+  "wings_hello_world": {
+   "max": 0.2162,
+   "mean": 0.2121,
+   "median": 0.2131,
+   "min": 0.2036,
+   "runs": 10,
+   "stddev": 0.0039,
+   "system": 0.0391,
+   "user": 0.1106
+  }
+ },
+ "machine": {
+  "cpu": "Apple M4",
+  "macos": "27.2.1",
+  "swift": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)"
+ },
+ "max_rss_app_process": {
+  "tauri_3mb_transfer": 115851264,
+  "tauri_cpu_intensive": 110485504,
+  "tauri_hello_world": 109486080,
+  "wings_3mb_transfer": 93216768,
+  "wings_cpu_intensive": 87621632,
+  "wings_hello_world": 86974464
+ },
+ "method": "hyperfine 2 --warmup 3 --prepare 'sleep 1' (flags as tauri-apps/tauri bench); peak RSS = median of runs, app process only",
+ "tauri": {
+  "build": "local cargo build --release",
+  "commit": "f5702ed",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25) (Homebrew)"
+ },
+ "wings_commit": "700fcfd",
+ "wings_ipc": {
+  "emitPerSecond": 44248,
+  "invokeConcurrentPerSecond": 100000,
+  "invokeSequentialPerSecond": 14286,
+  "startToDidFinishMs": 195
+ }
+}

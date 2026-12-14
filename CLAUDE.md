@@ -45,7 +45,8 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | `Tools/demo-dev-server` | Vite für das Demo-Frontend (Dev-Modus), `node_modules` ignoriert | Cache in `node_modules/.vite` |
 | `Examples/WasmProbe` | Kleinstes Paket für Swift → Wasm (Codable, async), eigenes `Package.swift` | `Scripts/wasm-check.sh` |
 | `Examples/ElementaryCounter` | `Shared` (gemeinsame Typen), `Frontend` (ElementaryUI → Wasm, volles SDK), `Host` (Wings-App, lädt `Web/` oder `WebJS/`), `PageSpecs`, `PageBenchmarks` | `Web/app/` wird erzeugt, nicht eingecheckt |
-| `Scripts` | `wasm-check.sh`, `run-wasi.mjs` (WASI-Laufzeit von Node), `wasm-sdk.env`, `build-elementary-example.sh`, `test-wings-client.sh`, `measure-frontends.sh` | |
+| `Benchmarks/` | Tauris Bench-Szenarien als Wings-Apps + `bench_ipc`; Ergebnisse in `Benchmarks/results/` | eigenes Paket, `.data/` ignoriert |
+| `Scripts` | `run-benchmarks.sh`, `wasm-check.sh`, `run-wasi.mjs` (WASI-Laufzeit von Node), `wasm-sdk.env`, `build-elementary-example.sh`, `test-wings-client.sh`, `measure-frontends.sh` | |
 | `Tests/PageSpecs` | JS-Specs für die echte Webview (gegen WingsDemo) | Helfer siehe docs/TESTING.md |
 
 Ablauf eines Aufrufs: `wings.invoke(name, args)` → `webkit.messageHandlers.wings.postMessage`
@@ -174,6 +175,10 @@ behoben erst in Swift 6.5) und verlangt auf dem Host macOS 27 – daher vorerst:
 - Umstieg auf `@CommonCodable`, sobald Swift 6.5 mit Wasm-SDK da ist und swift-serialization#7 (Plattformen) gelöst
   ist (Karten 46/47). Bis dahin nichts in die Typen legen, was den Umstieg erschwert.
 
+Benchmarks gegen Tauri (#25): `Scripts/run-benchmarks.sh --tauri <dir>` (hyperfine 2, Tauri lokal gebaut,
+Werte in docs/BENCHMARKS.md). Stand: Wings gleich schnell bis 7 % schneller, Binärdatei 675 KB statt 3,3 MB,
+App-Prozess ~20 % weniger RSS. Nicht im CI (Minuten).
+
 Größen (ohne Debug-Infos): reine Standardbibliothek 5,7 MB, `FoundationEssentials` 12 MB (3,5 MB gzip),
 `Foundation` 51 MB (18 MB gzip, ICU-Daten), Embedded Swift 44 KB. **Frontends nie mit `import Foundation`.**
 
@@ -199,6 +204,10 @@ Größen (ohne Debug-Infos): reine Standardbibliothek 5,7 MB, `FoundationEssenti
   mit `--allow-writing-to-directory` freigeben.
 - `Package.resolved` ist per `.gitignore` ausgeschlossen; Beispiele mit externen Abhängigkeiten brauchen eine
   `!`-Ausnahme.
+- `FileManager.homeDirectoryForCurrentUser` ignoriert `$HOME`; wer `HOME` umbiegen können soll (Tests,
+  Benchmarks), liest zuerst `ProcessInfo.processInfo.environment["HOME"]`.
+- hyperfine 2 startet Befehle ohne Shell (`VAR=… cmd` geht nicht, `--env` oder Variable für hyperfine setzen)
+  und hat ein neues JSON-Schema (`results[].measurements[].time_wall_clock.value`, `memory_peak_resident`).
 - Payloads gehen als JSON-String über die Brücke (`arguments` ist ein String), damit Swift exakt das
   dekodiert, was `JSON.stringify` erzeugt hat, statt WebKits Objekt-Bridging.
 
