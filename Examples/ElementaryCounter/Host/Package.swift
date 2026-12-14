@@ -17,7 +17,7 @@ let package = Package(
                 .product(name: "Wings", package: "Wings"),
                 .product(name: "CounterShared", package: "CounterShared"),
             ],
-            resources: [.copy("Web")]
+            resources: [.copy("Web"), .copy("WebJS")]
         )
     ]
 )

@@ -22,8 +22,10 @@ actor CounterStore {
     }
 }
 
-let web = Bundle.module.url(forResource: "Web", withExtension: nil)!
-guard FileManager.default.fileExists(atPath: web.appending(path: "app/index.js").path) else {
+// COUNTER_FRONTEND=js serves the same counter written in plain JavaScript (WebJS/), for comparison (#10).
+let useJS = ProcessInfo.processInfo.environment["COUNTER_FRONTEND"] == "js"
+let web = Bundle.module.url(forResource: useJS ? "WebJS" : "Web", withExtension: nil)!
+guard useJS || FileManager.default.fileExists(atPath: web.appending(path: "app/index.js").path) else {
     print("The Swift frontend isn't built yet. Run Scripts/build-elementary-example.sh first.")
     exit(1)
 }

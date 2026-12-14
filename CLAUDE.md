@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #10** (M1 komplett, #6–#9 erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: M3, Reihenfolge laut Empfehlung in ROADMAP.md (#10)** (M1, M2 bis auf #25 erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -44,8 +44,8 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | `Sources/WingsDemo` | Demo-App, Frontend in `Frontend/` | |
 | `Tools/demo-dev-server` | Vite für das Demo-Frontend (Dev-Modus), `node_modules` ignoriert | Cache in `node_modules/.vite` |
 | `Examples/WasmProbe` | Kleinstes Paket für Swift → Wasm (Codable, async), eigenes `Package.swift` | `Scripts/wasm-check.sh` |
-| `Examples/ElementaryCounter` | `Shared` (gemeinsame Typen), `Frontend` (ElementaryUI → Wasm, Embedded-SDK), `Host` (Wings-App, lädt `Web/`), `PageSpecs` | `Web/app/` wird erzeugt, nicht eingecheckt |
-| `Scripts` | `wasm-check.sh`, `run-wasi.mjs` (WASI-Laufzeit von Node), `wasm-sdk.env`, `build-elementary-example.sh` | |
+| `Examples/ElementaryCounter` | `Shared` (gemeinsame Typen), `Frontend` (ElementaryUI → Wasm, volles SDK), `Host` (Wings-App, lädt `Web/` oder `WebJS/`), `PageSpecs`, `PageBenchmarks` | `Web/app/` wird erzeugt, nicht eingecheckt |
+| `Scripts` | `wasm-check.sh`, `run-wasi.mjs` (WASI-Laufzeit von Node), `wasm-sdk.env`, `build-elementary-example.sh`, `test-wings-client.sh`, `measure-frontends.sh` | |
 | `Tests/PageSpecs` | JS-Specs für die echte Webview (gegen WingsDemo) | Helfer siehe docs/TESTING.md |
 
 Ablauf eines Aufrufs: `wings.invoke(name, args)` → `webkit.messageHandlers.wings.postMessage`
@@ -146,8 +146,10 @@ JavaScriptKits PackageToJS (`swift package --swift-sdk …_wasm-embedded --allow
 per npm-Namen importiert, holt das Skript per `npm pack` nach `app/vendor/` und biegt den Import um (kein
 Bundler, kein CDN, CSP bleibt streng). `Web/main.js` lädt `app/index.js` (kein Inline-Skript wegen CSP).
 Host prüfen: `cd Examples/ElementaryCounter/Host && WINGS_PAGE_TESTS=../PageSpecs swift run`.
-Stand (volles SDK, ohne `wasm-opt`): `.wasm` 18,5 MB (5,2 MB gzip), Wasm-Start ~75 ms; Embedded wären es
-5,6 MB (1,85 MB gzip) und 6 ms. Kalter Build ~3 min (swift-syntax), danach Sekunden.
+`wasm-opt` (binaryen, per Homebrew installiert) wendet PackageToJS automatisch an. Stand: volles SDK 5,9 MB
+(2 MB gzip), App-Start 33 ms; Embedded 346 KB (113 KB gzip), 3 ms; kalter Build ~3 min, inkrementell ~8 s.
+Messen: `Scripts/measure-frontends.sh [--build-times] [RUNS]` (Swift voll, Swift Embedded, JS-Variante
+`WebJS/`, Host mit `COUNTER_FRONTEND=js`). Ergebnis und Empfehlung: ROADMAP.md (#10), docs/BENCHMARKS.md.
 
 **Typisierter Client (#9, Entscheidung 2026-12-14): Frontends bauen mit dem _vollen_ Wasm-SDK.** In Embedded
 startet ein Swift-`Task` nicht (Karte 49); was den Rückweg zu Embedded blockiert, sammelt Karte 50.

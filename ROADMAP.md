@@ -56,6 +56,22 @@ JSON/Base64 (docs/BENCHMARKS.md).
 - Benchmarks (#25): Start, Größe, Speicher, IPC-Durchsatz
 - Messen: Bundle-Größe, Startzeit, Build-Zeit – Entscheidung, ob der Weg trägt (#10)
 
+**Ergebnis #10 (2026-12-14, Zahlen in docs/BENCHMARKS.md): Swift→Wasm trägt – mit Einschränkungen.**
+- Funktional vollständig: Swift-Frontend (ElementaryUI) mit typisierten Aufrufen in beide Richtungen,
+  gemeinsame Typen, gleiche Seiten-Specs wie das JS-Frontend.
+- Kosten für eine Desktop-App vertretbar: 2 MB gzip werden von Platte geladen, nicht übers Netz; 33 ms App-Start
+  liegen unter der Wahrnehmungsschwelle. Embedded (113 KB, 3 ms) ist das Ziel, aber noch blockiert (Karte 50).
+- Schwach: Dev-Loop (kalt ~3 min, inkrementell ~8 s, kein Hot Reload), Reibung mit Swift-6-Concurrency,
+  junges Ökosystem.
+
+**Empfehlung für die Prioritäten:**
+1. JS-Frontends bleiben der Standardweg (Vorlage, Doku, Beispiele); Swift-Frontends sind die gleichwertige
+   Option, die Wings von Tauri/Wails unterscheidet – kein Entweder-oder.
+2. M3 früh: Dev-Loop für Swift-Frontends (`wings dev`: beobachten, neu bauen, Seite neu laden) – der größte
+   Schmerz im Alltag.
+3. `@Command`-Makro (#11) erzeugt `WingsCommand`-Typen und TypeScript-Typen aus derselben Quelle – bedient beide Wege.
+4. Embedded erneut prüfen, sobald Swift 6.5 mit Wasm-SDK erscheint (Karte 50, `Scripts/measure-frontends.sh`).
+
 ### M3 – Entwicklerkomfort
 - `@Command`-Makro für Funktionen, `@Commands` für Typen
 - `wings-mocks.js` zum Testen von Frontends ohne Host (#26)
