@@ -30,3 +30,8 @@ $("countdown").addEventListener("click", async () => {
   }
   $("count").textContent += "🚀";
 });
+
+$("open-second").addEventListener("click", () =>
+  wings.invoke("openWindow", { label: "second", path: "/second.html", title: "Second window", minWidth: 320, minHeight: 220, titleBar: "transparent" }));
+
+wings.listen("menu:hello", () => { $("menu-event").textContent = `received at ${new Date().toLocaleTimeString()}`; });

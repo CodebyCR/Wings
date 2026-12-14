@@ -29,6 +29,54 @@ public enum PageTestRunner {
     public static let openedExternallyCommand = "__wings_test_openedExternally"
     /// Command the host registers in a spec process for `host.openStreams()`.
     public static let openStreamsCommand = "__wings_test_openStreams"
+    /// Commands behind `host.windows()`, `host.evaluateIn()`, `host.focus()`, `host.menus()`, `host.performMenu()`.
+    public static let windowsCommand = "__wings_test_windows"
+    public static let evaluateInWindowCommand = "__wings_test_evaluateIn"
+    public static let focusWindowCommand = "__wings_test_focus"
+    public static let menusCommand = "__wings_test_menus"
+    public static let performMenuCommand = "__wings_test_performMenu"
+
+    public struct WindowInfo: Codable, Sendable, Equatable {
+        public var label: String
+        public var title: String
+        public var url: String
+        public var width: Double
+        public var height: Double
+        public var minWidth: Double
+        public var minHeight: Double
+        public var titlebarTransparent: Bool
+        public var titleVisible: Bool
+        public var fullSizeContent: Bool
+        public var opaque: Bool
+        public var isKey: Bool
+        /// Front-most of the app's windows (key windows need an active app, which a test process isn't).
+        public var isFront: Bool
+    }
+
+    public struct MenuInfo: Codable, Sendable, Equatable {
+        public struct Item: Codable, Sendable, Equatable {
+            public var title: String
+            public var key: String
+            public var modifiers: String
+        }
+        public var title: String
+        public var items: [Item]
+    }
+
+    public struct EvaluateInWindow: Codable, Sendable {
+        public var label: String
+        /// Body of an async function; return a string (e.g. JSON.stringify(…)).
+        public var script: String
+    }
+
+    public struct WindowLabel: Codable, Sendable {
+        public var label: String
+    }
+
+    public struct MenuPath: Codable, Sendable {
+        /// "Menu/Item", e.g. "Edit/Copy".
+        public var path: String
+    }
 
     // MARK: Model
 

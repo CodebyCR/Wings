@@ -1,0 +1,92 @@
+//
+//  Menus.swift
+//  Wings
+//
+//  The app's own menus, independent of AppKit: titles, keyboard shortcuts and what an item does.
+//  The macOS host turns them into NSMenus next to the standard ones (app, Edit, Window).
+//
+
+/// A keyboard shortcut written as text: `"cmd+shift+n"`, `"cmd+,"`, `"ctrl+opt+f5"`.
+public struct KeyShortcut: Sendable, Equatable, CustomStringConvertible {
+    /// The key itself, lower case (`"n"`, `","`, `"f5"`).
+    public var key: String
+    public var command = false
+    public var shift = false
+    public var option = false
+    public var control = false
+
+    /// Nil for text that isn't a shortcut (no key, unknown modifier, two keys).
+    public init?(_ text: String) {
+        let parts = text.lowercased().split(separator: "+", omittingEmptySubsequences: false).map(String.init)
+        // "cmd++" means command and the plus key.
+        var tokens = parts
+        if text.hasSuffix("++") {
+            tokens = Array(parts.dropLast(2)) + ["+"]
+        }
+        guard let key = tokens.last, !key.isEmpty else { return nil }
+        self.key = key
+        for modifier in tokens.dropLast() {
+            switch modifier {
+            case "cmd", "command", "⌘": command = true
+            case "shift", "⇧": shift = true
+            case "opt", "option", "alt", "⌥": option = true
+            case "ctrl", "control", "⌃": control = true
+            default: return nil
+            }
+        }
+        guard key.count == 1 || Self.namedKeys.contains(key) else { return nil }
+    }
+
+    static let namedKeys: Set<String> = Set((1...12).map { "f\($0)" }).union(["space", "tab", "return", "escape", "delete"])
+
+    public var description: String {
+        (control ? "⌃" : "") + (option ? "⌥" : "") + (shift ? "⇧" : "") + (command ? "⌘" : "") + key.uppercased()
+    }
+}
+
+/// One entry of a menu.
+public struct AppMenuItem: Sendable {
+    public enum Kind: Sendable {
+        /// Sends an event (no payload) to the page of the key window: `wings.listen(event, …)`.
+        case emit(event: String)
+        /// Runs Swift code on the main actor.
+        case action(@MainActor @Sendable () -> Void)
+        case separator
+    }
+
+    public var title: String
+    public var shortcut: KeyShortcut?
+    public var kind: Kind
+
+    /// An item that sends `event` to the key window's page.
+    /// - Precondition: `event` follows `EventName`; `shortcut` parses (`"cmd+shift+n"`).
+    public static func emit(_ title: String, shortcut: String? = nil, event: String) -> AppMenuItem {
+        precondition(EventName.isValid(event), "Invalid event name '\(event)': use only \(EventName.allowedCharacters).")
+        return AppMenuItem(title: title, shortcut: parse(shortcut), kind: .emit(event: event))
+    }
+
+    /// An item that runs `perform`.
+    public static func action(_ title: String, shortcut: String? = nil, perform: @escaping @MainActor @Sendable () -> Void) -> AppMenuItem {
+        AppMenuItem(title: title, shortcut: parse(shortcut), kind: .action(perform))
+    }
+
+    public static let separator = AppMenuItem(title: "", shortcut: nil, kind: .separator)
+
+    private static func parse(_ text: String?) -> KeyShortcut? {
+        guard let text else { return nil }
+        guard let shortcut = KeyShortcut(text) else { preconditionFailure("Invalid shortcut '\(text)', e.g. \"cmd+shift+n\".") }
+        return shortcut
+    }
+}
+
+/// A menu in the menu bar, shown after the app menu and before Edit and Window.
+/// (Not `Menu`, which SwiftUI already uses.)
+public struct AppMenu: Sendable {
+    public var title: String
+    public var items: [AppMenuItem]
+
+    public init(_ title: String, _ items: [AppMenuItem]) {
+        self.title = title
+        self.items = items
+    }
+}

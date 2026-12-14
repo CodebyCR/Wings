@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #15 (Fenster, Fensteroptionen, Menüs)** (M1, M2, M3 bis auf #15 erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: M4, #16 (Host-Protokoll herausziehen)** (M1, M2, M3 erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -43,7 +43,7 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | `Sources/WingsClient` | Produkt `WingsClient` fürs Wasm-Frontend: `Wings.invoke/emit/listen/events`, `JSValueEncoder` | `#if os(WASI)`, JavaScriptKit nur für WASI; auf macOS leer |
 | `WingsClient/` | Nur die Wasm-Tests des Clients (eigenes Paket, nutzt das Haupt-Paket per Pfad) | `Scripts/test-wings-client.sh` |
 | `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `NavigationPolicy` + `ContentSecurityPolicy`, `DevServer` (Dev-Modus), `EventHub` (Events JS → Swift), `StreamTable` (Streams), `BinaryIPC` (`wings://ipc`), `BridgeMessage` (Wire-Format), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
-| `Sources/Wings/Host` | `AssetResolver` (geteilt), `WingsApp+macOS` (AppKit + WKWebView) | je Plattform ein Host |
+| `Sources/Wings/Host` | `AssetResolver` (geteilt), `WingsApp+macOS` (App, Fenster-Verwaltung, Test-Hooks), `WingsWindow+macOS` (je Fenster NSWindow + WKWebView + Bridge + Scheme-Handler + Streams), `WindowOptions+macOS`, `MenuBar+macOS` | je Plattform ein Host |
 | `Sources/Wings/Testing` | `PageTestRunner` + `page-test-harness.js` (Seiten-Testläufer) | nur Foundation |
 | `Sources/WingsDemo` | Demo-App, Frontend in `Frontend/` | |
 | `Tools/demo-dev-server` | Vite für das Demo-Frontend (Dev-Modus), `node_modules` ignoriert | Cache in `node_modules/.vite` |
@@ -60,7 +60,15 @@ Ablauf eines Aufrufs: `wings.invoke(name, args)` → `webkit.messageHandlers.win
 `{ok, value}` / `{ok:false, error:{code,message}}` zurück an das Promise.
 Nachrichtenarten (`InvokeRequest.Kind`, Feld `kind` im Body): `invoke` (Standard), `emit`, `stream.open`,
 `stream.next`, `stream.cancel` – alle durchlaufen dieselben Prüfungen im `Dispatcher`.
-Events Swift → JS: `WingsApp.emit` → `evaluateJavaScript("window.wings?._emit(…)")`.
+Events Swift → JS: `WingsApp.emit` → an **alle** Fenster, `window(label)?.emit` → an eines
+(`evaluateJavaScript("window.wings?._emit(…)")`).
+Fenster (#15): `app.openWindow(label, options:, path:)` (gleiches Label → vorhandenes nach vorn; vor `run()`
+gepuffert), `app.window(label)`, `app.mainWindow` ("main"), `app.windows`, `app.keyWindow` (Key-Fenster, sonst
+vorderstes). Je Fenster eigene Web-View, Dispatcher und Streams; Commands und Listener teilen sich alle.
+`WindowOptions`: `minWidth/minHeight`, `titleBar` (`.standard/.transparent/.hidden` → `fullSizeContentView`),
+`transparent`. `target="_blank"`/`window.open` auf eigene Seiten → neues Wings-Fenster.
+Menüs: `app.menus = [AppMenu(…, [AppMenuItem.emit/.action/.separator])]`, Kürzel als Text (`"cmd+shift+n"`,
+`KeyShortcut`); immer dazu App-Menü, Bearbeiten (⌘C/⌘V in der Web-View), Fenster. `.emit` geht an `keyWindow`.
 Events JS → Swift: `wings.emit(name, payload)` → `EventHub.deliver` → typisierte Listener; Promise löst nach
 den Listenern auf. **Reihenfolge garantiert:** der Host reiht Events beim Eintreffen synchron in eine
 `OrderedLane` ein (sonst bekäme jede Nachricht einen eigenen, nebenläufigen Task – das vertauschte ~1/3 der
@@ -264,6 +272,9 @@ Größen (ohne Debug-Infos): reine Standardbibliothek 5,7 MB, `FoundationEssenti
   und hat ein neues JSON-Schema (`results[].measurements[].time_wall_clock.value`, `memory_peak_resident`).
 - SwiftPM kopiert Ressourcen ins Bundle; eine laufende App sieht Änderungen im Quellordner nicht → Dev-Modus
   `WINGS_DEV_FRONTEND`. Für Wasm-Debug-Builds (`-c debug`) ist der Build *langsamer* als Release (41 s vs. 2 s).
+- Eine App, die im Hintergrund startet (Testprozess), bekommt kein Key-Fenster – `keyWindow` fällt auf das
+  vorderste Fenster zurück.
+- Ohne `NSApp.mainMenu` (mit Bearbeiten-Menü) erreichen ⌘C/⌘V/⌘A die Web-View nicht.
 - macOS-Dateisystem unterscheidet keine Groß-/Kleinschreibung: ein Target `wings` neben `Wings` landet im
   selben Ordner (`Sources/wings` = `Sources/Wings`).
 - WebKits `didFinish` kann vor dem `load`-Event kommen (`readyState` noch `interactive`, Module noch nicht

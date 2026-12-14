@@ -45,14 +45,16 @@ WINGS_PAGE_REPORT=report.json WINGS_PAGE_TIMEOUT=30 …      # JSON-Bericht, Sek
 - **Spec-Format:** einfaches JavaScript, läuft als Rumpf einer async-Funktion in der Seite
   (`callAsyncJavaScript`, nicht von der CSP betroffen). Helfer: `test(name, fn, {timeout})` (Standard 10 s),
   `expect(label, actual, expected)`, `assert`, `rejects(promise)`, `eventually(fn, {timeout, interval})`,
-  `sleep`, `host.openedExternally()` (im Test aufgezeichnete Links statt Browser), `host.devMode`.
+  `sleep`, `host.openedExternally()` (im Test aufgezeichnete Links statt Browser), `host.devMode`,
+  `host.windows()`, `host.evaluateIn(label, script)`, `host.focus(label)`, `host.menus()`, `host.performMenu("Menü/Eintrag")`.
   Überspringen: `test(name, fn, { skip: "Grund" })` – zählt im Bericht als `skipped`, nicht als bestanden.
 - **Dev-Modus:** dieselben Specs mit `WINGS_DEV_URL=http://localhost:5173` gegen Vite; `csp.js` überspringt
   sich dort (Stand #2: 10 bestanden, 3 übersprungen).
 - **Specs heute:** `bridge.js` (Rundreisen, Fehlercodes, Events, API), `security.js` (Invoke-Key, iframes,
   Navigation), `csp.js` (`eval`, Inline-Skripte, Violation-Event), `events.js` (JS → Swift, Namensregel),
   `binary.js` (alle Body-Arten, 32 MB, Bild verarbeiten, Fehlercodes, Schlüssel), Reihenfolge von 200 schnellen Events in `events.js`,
-  `streams.js` (bis zum Ende, `break`/Exception schließen in Swift – geprüft mit `host.openStreams()`,
+  `windows.js` (Fenster öffnen mit Optionen, gezielte und Broadcast-Events, Menüs und Kürzel, Menü-Events ans
+  vorderste Fenster, Links mit `target="_blank"`, Transparenz, Schließen), `streams.js` (bis zum Ende, `break`/Exception schließen in Swift – geprüft mit `host.openStreams()`,
   Fehler mittendrin und beim Start, parallel, `next()` ohne `await`).
 - Nicht automatisch testbar: Abbruch per `FinalizationRegistry` (GC lässt sich in der Seite nicht erzwingen)
   und per Neuladen (beendet den Spec-Kontext); die Swift-Seite (`cancelAll`) ist unit-getestet.

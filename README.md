@@ -58,6 +58,19 @@ Event names use `A-Za-z0-9-/:_` (checked the same way in Swift and JS). Streams 
 each `next()` fetches one element, so Swift never buffers for a slow page; leaving the loop, dropping
 the iterator or reloading the page cancels the sequence (`onTermination` runs).
 
+### Windows and menus
+
+```swift
+app.openWindow("settings", options: WindowOptions(title: "Settings", width: 480, height: 360,
+                                                  minWidth: 400, minHeight: 300, titleBar: .transparent),
+               path: "/settings.html")
+app.window("settings")?.emit("refresh", data)       // one window; app.emit(…) reaches all of them
+app.menus = [AppMenu("File", [.emit("New Note", shortcut: "cmd+n", event: "menu:new-note")])]
+```
+
+The menu bar always has the app menu, Edit (so ⌘C/⌘V work in the web view) and Window. Links with
+`target="_blank"` to the app's own pages open a new Wings window.
+
 ## Status
 
 Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
@@ -66,6 +79,7 @@ Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 - [x] Events in both directions, streams (`AsyncSequence` → `for await`) with cancellation
 - [x] Binary commands over `wings://ipc` (raw bytes, no Base64)
 - [x] `wings://app/` scheme serving the frontend folder (path traversal blocked, `application/wasm` MIME type)
+- [x] Several windows (options: minimum size, transparent/hidden title bar, transparent background), menus
 - [x] Web Inspector toggle, dev mode (Vite, hot reload), page tests in the real webview, CI
 - [x] `@WingsAPI` macro: one protocol → command types, host registration, typed Swift client
 - [x] Generated TypeScript types (`wings-typegen` → `wings.d.ts`, checked with `tsc`)
