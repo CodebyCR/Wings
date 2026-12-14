@@ -87,6 +87,11 @@ aktiv). Lokal: `Scripts/build-elementary-example.sh`, dann im Host `WINGS_PAGE_T
 `WingsAPITests` (echtes Protokoll, Registrierung an der `CommandRegistry`, erzeugter `Client` über JSON wie die
 Brücke, JS-Aufruf per Name, Fehlercodes). Ende-zu-Ende im ElementaryCounter-Beispiel (`CounterAPI`).
 
+## TypeScript-Typen
+`TypeScriptGeneratorTests` (Fixture `Tests/TypeScriptFixtures/NotesShared`, nur erreichbare Typen, Warnungen) und
+`Scripts/check-types.sh` (in CI): Beispiel-`wings.d.ts` aktuell, `tsc` über `Tools/typecheck/notes.type-test.ts`
+(korrekte Nutzung kompiliert, `@ts-expect-error`-Zeilen müssen scheitern) und `checkJs` über `WebJS/app.js`.
+
 ## Live Reload
 `DevFrontendTests`: Ordner-Schnappschüsse (neu, geändert, gelöscht), eine Serie von Änderungen ergibt genau ein
 Neuladen nach der Entprellung, ohne Änderung keins, Auflösung von `WINGS_DEV_FRONTEND` (nur Debug-Build).

@@ -79,7 +79,8 @@ JSON/Base64 (docs/BENCHMARKS.md).
 - `@Command`-Makro für Funktionen, `@Commands` für Typen → **umgesetzt als `@WingsAPI` (#11):** API als Protokoll
   im Shared-Modul; erzeugt Command-Typen, Host-Registrierung und Swift-Client aus einer Quelle
 - `wings-mocks.js` zum Testen von Frontends ohne Host (#26)
-- TypeScript-Typen (`wings.d.ts`) aus den Command-Signaturen generieren
+- TypeScript-Typen (`wings.d.ts`) aus den Command-Signaturen generieren → **erledigt (#12):** `wings-typegen` liest
+  das Shared-Modul (dieselbe Quelle wie `@WingsAPI`), geprüft mit `tsc`
 - CLI `wings`: `new`, `dev`, `build`
 - `.app`-Bundling (Info.plist, Icon, Signieren; Notarisierung später)
 - Mehrere Fenster, Fensteroptionen (Titelleiste, Mindestgröße, Transparenz), Menüs

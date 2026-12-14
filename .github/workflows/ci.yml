@@ -48,6 +48,10 @@ jobs:
       - name: Unit and property tests
         run: swift test --skip-build
 
+      # wings-typegen output is up to date and type-checks with TypeScript (Scripts/check-types.sh).
+      - name: TypeScript types
+        run: Scripts/check-types.sh
+
       # Runs Tests/PageSpecs in the real WKWebView (no WebDriver on macOS), one fresh app per spec.
       - name: Page tests
         env:

@@ -1,0 +1,8 @@
+{
+  "name": "wings-typecheck",
+  "private": true,
+  "description": "Type-checks generated wings.d.ts files (Scripts/check-types.sh).",
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

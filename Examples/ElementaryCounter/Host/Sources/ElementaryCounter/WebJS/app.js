@@ -1,9 +1,12 @@
 // The ElementaryCounter frontend in plain JavaScript: same DOM, same behaviour, same host commands and
 // events as the Swift version (Frontend/Sources/CounterFrontend/main.swift). Used to compare size,
 // startup and build time in #10; it has to pass the same page specs.
+// Type-checked against wings.d.ts (generated from ../../../../Shared by wings-typegen, #12):
+// command names, arguments, results and event payloads are checked by `Scripts/check-types.sh`.
 
 document.documentElement.dataset.moduleStart = String(Math.round(performance.now()));
 
+/** @type {(tag: string, attributes?: object, text?: string) => HTMLElement} */
 const el = (tag, attributes = {}, text = "") => Object.assign(document.createElement(tag), attributes, { textContent: text });
 
 let count = 0;
@@ -20,6 +23,7 @@ const render = () => { countView.textContent = `Count: ${count}`; };
 
 // Like the Swift version: clicks are queued and reported one after another, in order.
 let queue = Promise.resolve();
+/** @param {() => Promise<void>} work */
 const enqueue = (work) => { queue = queue.then(work, work); };
 
 increment.addEventListener("click", () => {
