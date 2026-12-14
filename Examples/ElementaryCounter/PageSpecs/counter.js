@@ -17,6 +17,26 @@ test("reacts to clicks (state lives in Swift)", async () => {
   await eventually(() => document.getElementById("count").textContent === "Count: 3");
 });
 
+test("the Swift frontend sends shared types to the host", async () => {
+  await ready();
+  // Events from earlier clicks may still be on their way: start once the host has caught up.
+  const shown = () => Number(document.getElementById("count").textContent.replace("Count: ", ""));
+  const before = await eventually(async () => {
+    const s = await wings.invoke("counterStats");
+    return s.lastCount === shown() ? s : false;
+  });
+  const button = await eventually(() => document.getElementById("increment"));
+  for (let i = 0; i < 2; i++) button.click();
+  // CounterChanged (Swift, Embedded) → JS object → wings.emit → JSON → Codable on the host.
+  const stats = await eventually(async () => {
+    const s = await wings.invoke("counterStats");
+    return s.changes === before.changes + 2 ? s : false;
+  });
+  expect("lastCount", stats.lastCount, before.lastCount + 2);
+  await eventually(() => document.getElementById("count").textContent === `Count: ${stats.lastCount}`);
+  expect("keys", Object.keys(stats).sort().join(), "changes,lastCount");
+});
+
 test("the Wings bridge works on the same page", async () => {
   const version = await wings.invoke("hostInfo");
   assert(typeof version === "string" && version.includes("Version"), `hostInfo: ${version}`);

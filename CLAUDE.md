@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #8** (M1 komplett, #6, #7 erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #9** (M1 komplett, #6, #7, #8 erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -42,7 +42,7 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | `Sources/WingsDemo` | Demo-App, Frontend in `Frontend/` | |
 | `Tools/demo-dev-server` | Vite für das Demo-Frontend (Dev-Modus), `node_modules` ignoriert | Cache in `node_modules/.vite` |
 | `Examples/WasmProbe` | Kleinstes Paket für Swift → Wasm (Codable, async), eigenes `Package.swift` | `Scripts/wasm-check.sh` |
-| `Examples/ElementaryCounter` | `Frontend` (ElementaryUI → Wasm, Embedded-SDK), `Host` (Wings-App, lädt `Web/`), `PageSpecs` | `Web/app/` wird erzeugt, nicht eingecheckt |
+| `Examples/ElementaryCounter` | `Shared` (gemeinsame Typen), `Frontend` (ElementaryUI → Wasm, Embedded-SDK), `Host` (Wings-App, lädt `Web/`), `PageSpecs` | `Web/app/` wird erzeugt, nicht eingecheckt |
 | `Scripts` | `wasm-check.sh`, `run-wasi.mjs` (WASI-Laufzeit von Node), `wasm-sdk.env`, `build-elementary-example.sh` | |
 | `Tests/PageSpecs` | JS-Specs für die echte Webview (gegen WingsDemo) | Helfer siehe docs/TESTING.md |
 
@@ -146,6 +146,15 @@ Bundler, kein CDN, CSP bleibt streng). `Web/main.js` lädt `app/index.js` (kein 
 Host prüfen: `cd Examples/ElementaryCounter/Host && WINGS_PAGE_TESTS=../PageSpecs swift run`.
 Stand: kalter Build ~3 min (swift-syntax), danach ~1 s; `.wasm` 5,1 MB (1,6 MB gzip) ohne `wasm-opt`;
 Wasm-Start 6 ms.
+
+**Gemeinsame Typen (#8, Entscheidung 2026-12-14):** Embedded Swift hat kein `Codable` (braucht Existentials).
+Das neue Codable (swiftlang/swift-serialization 0.0.1) läuft in Embedded-Wasm nur im Debug-Build (Compiler-Fehler,
+behoben erst in Swift 6.5) und verlangt auf dem Host macOS 27 – daher vorerst:
+- Shared-Paket ohne Abhängigkeiten, schlichte Structs; `Codable` nur unter `#if !hasFeature(Embedded)` (Host).
+- Im Frontend Umwandlung Swift ↔ JS-Objekt über JavaScriptKit (`ConvertibleToJSValue`/`ConstructibleFromJSValue`)
+  – die Brücke macht daraus JSON. Feldnamen = Codable-JSON des Hosts (Unit-Test im Shared-Paket + Seiten-Spec).
+- Umstieg auf `@CommonCodable`, sobald Swift 6.5 mit Wasm-SDK da ist und swift-serialization#7 (Plattformen) gelöst
+  ist (Karten 46/47). Bis dahin nichts in die Typen legen, was den Umstieg erschwert.
 
 Größen (ohne Debug-Infos): reine Standardbibliothek 5,7 MB, `FoundationEssentials` 12 MB (3,5 MB gzip),
 `Foundation` 51 MB (18 MB gzip, ICU-Daten), Embedded Swift 44 KB. **Frontends nie mit `import Foundation`.**

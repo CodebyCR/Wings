@@ -6,11 +6,17 @@ import PackageDescription
 let package = Package(
     name: "ElementaryCounterHost",
     platforms: [.macOS(.v15)],
-    dependencies: [.package(name: "Wings", path: "../../..")],
+    dependencies: [
+        .package(name: "Wings", path: "../../.."),
+        .package(name: "CounterShared", path: "../Shared"),
+    ],
     targets: [
         .executableTarget(
             name: "ElementaryCounter",
-            dependencies: [.product(name: "Wings", package: "Wings")],
+            dependencies: [
+                .product(name: "Wings", package: "Wings"),
+                .product(name: "CounterShared", package: "CounterShared"),
+            ],
             resources: [.copy("Web")]
         )
     ]

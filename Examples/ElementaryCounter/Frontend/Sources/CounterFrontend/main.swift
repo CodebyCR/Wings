@@ -1,3 +1,4 @@
+import CounterShared
 import ElementaryUI
 
 @View
@@ -8,7 +9,10 @@ struct Counter {
         div {
             p(.id("count")) { "Count: \(count)" }
             button(.id("increment")) { "+1" }
-                .onClick { count += 1 }
+                .onClick {
+                    count += 1
+                    emit(CounterChanged.event, CounterChanged(count: count))
+                }
         }
     }
 }

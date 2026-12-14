@@ -8,6 +8,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/swiftwasm/JavaScriptKit", from: "0.65.0"),
         .package(url: "https://github.com/elementary-swift/elementary-ui", from: "0.10.0"),
+        .package(name: "CounterShared", path: "../Shared"),
     ],
     targets: [
         .executableTarget(
@@ -15,6 +16,7 @@ let package = Package(
             dependencies: [
                 .product(name: "ElementaryUI", package: "elementary-ui"),
                 .product(name: "JavaScriptKit", package: "JavaScriptKit"),
+                .product(name: "CounterShared", package: "CounterShared"),
             ]
         )
     ]
