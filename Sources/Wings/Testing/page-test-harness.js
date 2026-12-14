@@ -56,6 +56,8 @@ const host = Object.freeze({
   devMode: location.protocol !== "wings:",
   /** URLs handed to `WingsApp.openExternally` (recorded instead of opening a browser). */
   openedExternally: () => wings.invoke("__wings_test_openedExternally"),
+  /** Number of streams Swift still holds open for this page. */
+  openStreams: () => wings.invoke("__wings_test_openStreams"),
 });
 
 /*__WINGS_SPEC__*/

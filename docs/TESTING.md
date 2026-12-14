@@ -13,14 +13,18 @@ Plattformunabhängiger Kern ohne Fenster:
   Subframes, fehlende/falsche Schlüssel, Prüfung vor der Command-Suche.
 - `NavigationPolicy` (`NavigationPolicyTests`, nach Tauris `created_window_navigation_is_scoped`) und
   die Direktiven der Standard-CSP.
-- Geplant (M1): Eventnamen-Regel (#3).
+- Events und Streams (`EventsAndStreamsTests`): typisierte Listener, Abmelden, Dekodierfehler, Namensregel;
+  Streams bis zum Ende, Abbruch beendet die Sequenz (`onTermination` = cancelled), auch mitten im Warten,
+  `cancelAll`, Fehler schließen den Stream, gleichzeitiges `next` → `stream_busy`, Limit; alle Nachrichtenarten
+  durchlaufen Herkunfts- und Schlüsselprüfung.
 
 ## Ebene 2 – Property-Tests
 Zufällige Eingaben statt Einzelfälle, wo Escaping Sicherheit bedeutet:
 - Payloads und Eventnamen → erzeugtes JavaScript in `JSContext` (JavaScriptCore) ausführen, Wert
   zurücklesen, Gleichheit prüfen. Pflicht-Zeichen: `"`, `\`, `'`, U+2028/U+2029, `</script>`, NUL, Emoji.
 - Kein Zusatz-Framework nötig: eigener Generator mit festem Seed (reproduzierbar), Seed im Fehlertext.
-- Umgesetzt in `EscapingPropertyTests` (je 500 Fälle, SplitMix64): `eventScript` (Name + strukturierte
+- Umgesetzt in `EscapingPropertyTests` (je 500 Fälle, SplitMix64): Eventnamen-Regel in JS (Bridge-Script)
+  und Swift (`EventName`) entscheiden gleich; `eventScript` (Name + strukturierte
   Payload, String-Payload skalargenau), Antwortformat (`ok`/`error` per `JSON.parse`), Invoke-Key im
   Bridge-Script (kommt unverändert in `postMessage` an, nicht über `window.wings` lesbar).
 - Anderer Seed: `WINGS_PROPERTY_SEED=123 swift test --filter Escaping`. Gegenprobe: ein absichtlich
@@ -46,7 +50,11 @@ WINGS_PAGE_REPORT=report.json WINGS_PAGE_TIMEOUT=30 …      # JSON-Bericht, Sek
 - **Dev-Modus:** dieselben Specs mit `WINGS_DEV_URL=http://localhost:5173` gegen Vite; `csp.js` überspringt
   sich dort (Stand #2: 10 bestanden, 3 übersprungen).
 - **Specs heute:** `bridge.js` (Rundreisen, Fehlercodes, Events, API), `security.js` (Invoke-Key, iframes,
-  Navigation), `csp.js` (`eval`, Inline-Skripte, Violation-Event).
+  Navigation), `csp.js` (`eval`, Inline-Skripte, Violation-Event), `events.js` (JS → Swift, Namensregel),
+  `streams.js` (bis zum Ende, `break`/Exception schließen in Swift – geprüft mit `host.openStreams()`,
+  Fehler mittendrin und beim Start, parallel, `next()` ohne `await`).
+- Nicht automatisch testbar: Abbruch per `FinalizationRegistry` (GC lässt sich in der Seite nicht erzwingen)
+  und per Neuladen (beendet den Spec-Kontext); die Swift-Seite (`cancelAll`) ist unit-getestet.
 - Fehler ohne Ergebnis werden als Spec-Fehler gemeldet: Syntaxfehler, Absturz, Zeitlimit, Spec ohne Tests,
   ein nie erfüllbares Promise (WebKit verwirft den Aufruf nach ~3 s).
 - Fensterlose Teile (Spec-Suche, Ergebniszeile, Bericht) in `PageTestRunnerTests`.

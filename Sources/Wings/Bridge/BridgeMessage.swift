@@ -22,6 +22,11 @@ public enum BridgeMessage {
         }
     }
 
+    /// `{ "ok": true, "value": … }` with `value` already encoded as JSON.
+    public static func okReply(_ value: Data) -> String {
+        #"{"ok":true,"value":"# + String(decoding: value, as: UTF8.self) + "}"
+    }
+
     /// `{ "ok": false, "error": { code, message } }` for a refused or failed call.
     public static func errorReply(_ error: CommandError) -> String {
         let encoded = (try? JSONEncoder().encode(error)).map { String(decoding: $0, as: UTF8.self) }

@@ -114,7 +114,32 @@ struct EscapingPropertyTests {
             #expect(Array(sent.unicodeScalars) == Array(key.unicodeScalars),
                     "seed \(Self.seed), case \(index): \(key.debugDescription)")
             // Page code must not be able to read it.
-            #expect(try context.run("Object.keys(window.wings).join()", case: index).toString() == "invoke,listen,_emit")
+            #expect(try context.run("Object.keys(window.wings).join()", case: index).toString() == "invoke,stream,emit,listen,_emit")
+        }
+    }
+
+    @Test func eventNameRuleIsTheSameInSwiftAndJavaScript() throws {
+        var random = SeededRandom(seed: Self.seed &+ 4)
+        let context = try Self.context()
+        try context.run("var window = {};")
+        try context.run(BridgeMessage.bridgeScript(invokeKey: "k"))
+        try context.run("""
+            function accepts(name) {
+                try { window.wings.listen(name, () => {}); return true; } catch (e) { return false; }
+            }
+            """)
+        let alphabet = Array("Az09-/:_ .ä\u{2028}<\"\\🪽\n")
+        var names = ["", "a", "a b", "app:ready", "files/changed"]
+        for _ in 0..<Self.iterations {
+            names.append(random.int(in: 0...1) == 0
+                ? random.nastyString()
+                : String((0..<random.int(in: 0...6)).map { _ in alphabet[random.int(in: 0...(alphabet.count - 1))] }))
+        }
+        let accepts = try #require(context.objectForKeyedSubscript("accepts"))
+        for (index, name) in names.enumerated() {
+            let javaScript = accepts.call(withArguments: [name])?.toBool()
+            #expect(javaScript == EventName.isValid(name),
+                    "seed \(Self.seed), case \(index): \(name.debugDescription) – JS \(String(describing: javaScript)), Swift \(EventName.isValid(name))")
         }
     }
 
