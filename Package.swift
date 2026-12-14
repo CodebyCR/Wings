@@ -11,6 +11,8 @@ let package = Package(
         .library(name: "WingsShared", targets: ["WingsShared"]),
         // @WingsAPI: describe commands once as a protocol in a shared module (re-exports WingsShared).
         .library(name: "WingsAPI", targets: ["WingsAPI"]),
+        // Swift frontends (WebAssembly): typed calls into the host. Empty on other platforms.
+        .library(name: "WingsClient", targets: ["WingsClient"]),
         .executable(name: "WingsDemo", targets: ["WingsDemo"]),
         // wings.d.ts from a shared module's sources (@WingsAPI protocols, WingsEvent types).
         .executable(name: "wings-typegen", targets: ["wings-typegen"]),
@@ -19,7 +21,11 @@ let package = Package(
     ],
     // Only for the @WingsAPI macro; the same range as ElementaryUI and JavaScriptKit, so a Swift
     // frontend resolves one version. Host builds use SwiftPM's prebuilt swift-syntax.
-    dependencies: [.package(url: "https://github.com/swiftlang/swift-syntax", "600.0.0"..<"605.0.0")],
+    dependencies: [
+        .package(url: "https://github.com/swiftlang/swift-syntax", "600.0.0"..<"605.0.0"),
+        // Only for WingsClient, and only when building for WebAssembly (see the target).
+        .package(url: "https://github.com/swiftwasm/JavaScriptKit", from: "0.65.0"),
+    ],
     targets: [
         .target(name: "WingsShared"),
         .macro(
@@ -33,6 +39,16 @@ let package = Package(
             ]
         ),
         .target(name: "WingsAPI", dependencies: ["WingsShared", "WingsAPIMacros"]),
+        // Part of the root package so apps can use it from GitHub (SwiftPM can't fetch a package from a
+        // subfolder of a repository). JavaScriptKit is only built for WebAssembly.
+        .target(
+            name: "WingsClient",
+            dependencies: [
+                "WingsShared",
+                .product(name: "JavaScriptKit", package: "JavaScriptKit", condition: .when(platforms: [.wasi])),
+                .product(name: "JavaScriptEventLoop", package: "JavaScriptKit", condition: .when(platforms: [.wasi])),
+            ]
+        ),
         .target(
             name: "WingsTypeGen",
             dependencies: [

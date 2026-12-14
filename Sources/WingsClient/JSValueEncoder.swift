@@ -7,6 +7,8 @@
 //  Numbers become JavaScript numbers (exact up to 2^53, like JSON in the page).
 //
 
+// WingsClient runs in WebAssembly only; on other platforms the module is empty.
+#if os(WASI)
 import JavaScriptKit
 
 public struct JSValueEncoder {
@@ -179,3 +181,4 @@ private struct SingleValueContainer: SingleValueEncodingContainer {
         try encodeValue(value, at: codingPath) { [encoding] in encoding.set($0) }
     }
 }
+#endif

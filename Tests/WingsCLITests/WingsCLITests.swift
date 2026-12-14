@@ -38,6 +38,31 @@ struct WingsCLITests {
         #expect(local.contains(#".product(name: "Wings", package: "WingsCheckout")"#)) // identity = folder name
     }
 
+    @Test func swiftTemplateHasAFrontendPackageAndNoMocks() throws {
+        let files = try NewProject.files(name: "Notes", template: "swift", wings: .github)
+        for (path, contents) in files {
+            #expect(!path.contains("{{") && !contents.contains("{{"), "\(path)")
+        }
+        #expect(files[".swift-version"] == WasmFrontend.swiftVersion + "\n")
+        let frontend = try #require(files["Frontend/Package.swift"])
+        #expect(frontend.contains(#".product(name: "WingsClient", package: "Wings")"#))
+        #expect(frontend.contains(#".product(name: "NotesShared", package: "Notes")"#))
+        #expect(frontend.contains(#".package(name: "Notes", path: "..")"#))
+        #expect(files["Package.swift"]?.contains(#".library(name: "NotesShared", targets: ["NotesShared"])"#) == true)
+        #expect(files["Sources/Notes/main.swift"]?.contains(#"forResource: "Web""#) == true)
+        #expect(files["Frontend/Sources/NotesFrontend/main.swift"]?.contains("NotesAPICommands.Client(Wings.invoker)") == true)
+        #expect(files["Frontend/Sources/NotesFrontend/main.swift"]?.contains(#""\(result.text) (#\(result.count))""#) == true)
+        #expect(files["Tests/Frontend/wings-mocks.js"] == nil)
+        // Both templates share the API and the page spec.
+        let js = try NewProject.files(name: "Notes", template: "js", wings: .github)
+        #expect(files["Tests/PageSpecs/app.js"] == js["Tests/PageSpecs/app.js"])
+        #expect(files["Sources/NotesShared/NotesAPI.swift"] == js["Sources/NotesShared/NotesAPI.swift"])
+
+        let config = NewProject.config(name: "Notes", template: "swift")
+        #expect(config.frontend == .init(kind: "swift", path: "Sources/Notes/Web", package: "Frontend", product: "NotesFrontend"))
+        #expect(config.types == nil)
+    }
+
     @Test func unknownTemplatesAreRejected() {
         #expect(throws: CLIError.self) { try NewProject.files(name: "Notes", template: "react", wings: .github) }
     }
@@ -56,7 +81,7 @@ struct WingsCLITests {
         let root = try NewProject.create(name: "Notes", template: "js", wings: .github, in: folder)
         let config = try ProjectConfig.load(from: root)
         #expect(config == NewProject.config(name: "Notes"))
-        let types = try String(contentsOf: root.appending(path: config.types), encoding: .utf8)
+        let types = try String(contentsOf: root.appending(path: try #require(config.types)), encoding: .utf8)
         #expect(types.contains("greet: { args: { name: string }; result: Greeting };"))
         #expect(throws: CLIError.self) { try NewProject.create(name: "Notes", template: "js", wings: .github, in: folder) }
     }
@@ -64,7 +89,7 @@ struct WingsCLITests {
     @Test func typesOnlyRewritesWhenSomethingChanged() throws {
         let root = try NewProject.create(name: "Notes", template: "js", wings: .github, in: folder)
         let config = try ProjectConfig.load(from: root)
-        let file = root.appending(path: config.types)
+        let file = root.appending(path: try #require(config.types))
         let before = try FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date
         Thread.sleep(forTimeInterval: 0.05)
         try Commands.types(root: root, config: config, quiet: true)

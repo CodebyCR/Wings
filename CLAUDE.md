@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #13 Teil 2 (Swift-Vorlage für wings new)** (M1, M2, #43, #11, #12, #26, #13 Teil 1 erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #14 (App-Bundling)** (M1, M2, M3 bis auf #14/#15 erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -40,7 +40,8 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | `Sources/WingsCLI` + `Sources/WingsCommandLine` | CLI `wings` (`new`, `dev`, `types`, `build`); Vorlagen in `Templates.swift`, `wings.json` je Projekt | Target heißt nicht `wings` (Kollision mit `Sources/Wings`) |
 | `Sources/WingsTypeGen` + `Sources/wings-typegen` | TypeScript-Typen (`wings.d.ts`) aus den Quellen eines Shared-Moduls (SwiftSyntax) | Fixture in `Tests/TypeScriptFixtures`, Typtests in `Tools/typecheck` |
 | `Sources/WingsAPI` + `Sources/WingsAPIMacros` | `@WingsAPI`-Makro (swift-syntax) für API-Protokolle in Shared-Modulen | einzige externe Abhängigkeit von Wings |
-| `WingsClient/` | Eigenes Paket fürs Wasm-Frontend: `Wings.invoke/emit/listen/events`, `JSValueEncoder` | volles Wasm-SDK, JavaScriptKit |
+| `Sources/WingsClient` | Produkt `WingsClient` fürs Wasm-Frontend: `Wings.invoke/emit/listen/events`, `JSValueEncoder` | `#if os(WASI)`, JavaScriptKit nur für WASI; auf macOS leer |
+| `WingsClient/` | Nur die Wasm-Tests des Clients (eigenes Paket, nutzt das Haupt-Paket per Pfad) | `Scripts/test-wings-client.sh` |
 | `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `NavigationPolicy` + `ContentSecurityPolicy`, `DevServer` (Dev-Modus), `EventHub` (Events JS → Swift), `StreamTable` (Streams), `BinaryIPC` (`wings://ipc`), `BridgeMessage` (Wire-Format), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
 | `Sources/Wings/Host` | `AssetResolver` (geteilt), `WingsApp+macOS` (AppKit + WKWebView) | je Plattform ein Host |
 | `Sources/Wings/Testing` | `PageTestRunner` + `page-test-harness.js` (Seiten-Testläufer) | nur Foundation |
@@ -178,7 +179,12 @@ Wings per GitHub-URL (`branch: "main"`, Repo wird öffentlich) oder lokalem Pfad
 `wings.json` beschreibt das Projekt. `wings dev`: App mit `WINGS_DEV_FRONTEND`, beobachtet Shared (→ Typen neu,
 Neubau, Neustart) und Host-Quellen (→ Neubau, Neustart); Ctrl-C beendet auch die App. `wings build`: Release.
 Ende-zu-Ende: `Scripts/test-cli.sh` (Workflow `cli.yml`, pfadgefiltert, ohne Release-Build).
-Swift-/ElementaryUI-Vorlage folgt (Teil 2).
+**Swift-Vorlage (#13 Teil 2):** `--template swift` – Host-Paket (`<Name>Shared` als Bibliotheksprodukt, `Web/` als
+Ressource) + `Frontend/`-Paket (ElementaryUI, `WingsClient`, `<Name>Shared` per `path: ".."`) + `.swift-version`.
+`wings.json`: `frontend.kind = swift`, `package`, `product`, kein `types`. `WasmFrontend` (CLI) baut wie das
+Beispiel-Skript (PackageToJS, WASI-Shim per `npm pack`, atomarer Tausch), prüft swiftly/Toolchain/SDK.
+`wings dev`: Frontend ohne `wasm-opt` (Änderung → sichtbar ≈4 s; erster Build ≈3 min), `wings build`: optimiert.
+Beide Vorlagen teilen API, DOM-IDs und Seiten-Spec. Lokal: `Scripts/test-cli.sh --swift` (nicht in CI).
 
 **Frontend-Tests ohne Host (#26):** `JavaScript/wings-mocks.js` setzt ein falsches `wings` mit derselben API wie
 `wings-bridge.js` (Paritätstest führt die echte Brücke in `vm` aus): `mockInvoke(map | fn)` (+ `calls`),
@@ -256,6 +262,9 @@ Größen (ohne Debug-Infos): reine Standardbibliothek 5,7 MB, `FoundationEssenti
   selben Ordner (`Sources/wings` = `Sources/Wings`).
 - WebKits `didFinish` kann vor dem `load`-Event kommen (`readyState` noch `interactive`, Module noch nicht
   ausgeführt). Der Seiten-Testläufer wartet deshalb auf `complete`; `WingsApp.onLoad` tut es nicht.
+- SwiftPM lädt über eine Git-URL nur das Paket an der Repo-Wurzel, nicht aus Unterordnern → `WingsClient` ist ein
+  Produkt des Haupt-Pakets (Abhängigkeiten mit `condition: .when(platforms: [.wasi])`).
+- `eventually()` im Seiten-Testläufer wertet `null` als „noch nicht“ (DOM-Abfragen auf später gerenderte Elemente).
 - Release-Builds kompilieren swift-syntax (keine Prebuilts): erster `wings build` ~2 min.
 - Node 22: `node --test <ordner>` geht nicht, Glob angeben (`'test/*.test.mjs'`).
 - TypeScript: Interfaces (wie die erzeugten `WingsCommands`) erfüllen keine `Record<string, …>`-Bedingung

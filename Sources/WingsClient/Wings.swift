@@ -7,6 +7,8 @@
 //  and shapes at compile time; values cross as JavaScript objects (no JSON strings in app code).
 //
 
+// WingsClient runs in WebAssembly only; on other platforms the module is empty.
+#if os(WASI)
 import JavaScriptEventLoop
 import JavaScriptKit
 @_exported import WingsShared
@@ -136,3 +138,4 @@ extension WingsError {
         }
     }
 }
+#endif

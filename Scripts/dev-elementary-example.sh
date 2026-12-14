@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 ROOT=$(pwd)
 EX="$ROOT/Examples/ElementaryCounter"
 WEB="$EX/Host/Sources/ElementaryCounter/Web"
-SOURCES="$EX/Frontend/Sources $EX/Shared/Sources $ROOT/WingsClient/Sources $ROOT/Sources/WingsShared"
+SOURCES="$EX/Frontend/Sources $EX/Shared/Sources $ROOT/Sources/WingsClient $ROOT/Sources/WingsShared"
 MEASURE=0
 [ "${1:-}" = "--measure" ] && MEASURE=1
 

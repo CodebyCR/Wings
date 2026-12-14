@@ -1,26 +1,21 @@
 // swift-tools-version: 6.4
-// WingsClient: the Swift side of a Wings frontend compiled to WebAssembly. Typed calls into the host:
-// `try await Wings.invoke(Greet(name: "Chris"))`. Build with the full Swift SDK for WebAssembly
-// (not Embedded, see the board card about Embedded blockers).
+// Tests of WingsClient (a product of the Wings package one folder up), run in WebAssembly under Node:
+// Scripts/test-wings-client.sh. Builds with the full Swift SDK for WebAssembly.
 import PackageDescription
 
 let package = Package(
-    name: "WingsClient",
-    products: [.library(name: "WingsClient", targets: ["WingsClient"])],
+    name: "WingsClientTests",
     dependencies: [
-        .package(url: "https://github.com/swiftwasm/JavaScriptKit", from: "0.65.0"),
+        .package(url: "https://github.com/swiftwasm/JavaScriptKit", from: "0.65.0"), // the `js` plugin
         .package(name: "Wings", path: ".."),
     ],
     targets: [
-        .target(
-            name: "WingsClient",
+        .testTarget(
+            name: "WingsClientTests",
             dependencies: [
+                .product(name: "WingsClient", package: "Wings"),
                 .product(name: "JavaScriptKit", package: "JavaScriptKit"),
-                .product(name: "JavaScriptEventLoop", package: "JavaScriptKit"),
-                .product(name: "WingsShared", package: "Wings"),
             ]
-        ),
-        // Runs in WebAssembly under Node: swift package --swift-sdk <wasm sdk> js test
-        .testTarget(name: "WingsClientTests", dependencies: ["WingsClient"]),
+        )
     ]
 )

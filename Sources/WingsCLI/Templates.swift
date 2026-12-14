@@ -32,6 +32,189 @@ public enum WingsDependency: Equatable, Sendable {
 }
 
 enum Templates {
+    /// Files both templates share (same API, host and page spec; the DOM ids match).
+    static let common: [String: String] = [
+        "Sources/{{Name}}Shared/{{Name}}API.swift": javaScript["Sources/{{Name}}Shared/{{Name}}API.swift"]!,
+        "Tests/PageSpecs/app.js": """
+            // Runs in the real webview: WINGS_SELFTEST=1 swift run {{Name}}
+            const text = (id) => document.getElementById(id).textContent;
+            const greet = async (name) => {
+              const input = await eventually(() => document.getElementById("name"), { timeout: 10000 });
+              input.value = name;
+              input.dispatchEvent(new Event("input", { bubbles: true })); // for frameworks that bind on input
+              document.getElementById("greet").click();
+            };
+
+            test("greets through the Swift host", async () => {
+              await greet("Ada");
+              await eventually(() => text("greeting") === "Hello Ada, from Swift! (#1)", { timeout: 5000 });
+            });
+
+            test("shows the host's error code", async () => {
+              await greet("  ");
+              await eventually(() => text("error") === "empty_name", { timeout: 5000 });
+            });
+
+            """,
+        ".gitignore": javaScript[".gitignore"]!,
+    ]
+
+    /// The Swift template: ElementaryUI frontend compiled to WebAssembly (Frontend/), WingsClient,
+    /// the same shared API. Needs the swift.org toolchain in .swift-version and the Wasm SDK.
+    static let swift: [String: String] = [
+        "Package.swift": """
+            // swift-tools-version: 6.2
+            // {{Name}}: a Wings app with a Swift frontend (created with `wings new --template swift`).
+            // The host builds with the Swift on PATH; the frontend (Frontend/) with the toolchain in .swift-version.
+            import PackageDescription
+
+            let package = Package(
+                name: "{{Name}}",
+                platforms: [.macOS(.v15)],
+                products: [
+                    // Used by the frontend package too.
+                    .library(name: "{{Name}}Shared", targets: ["{{Name}}Shared"]),
+                ],
+                dependencies: [
+                    {{WingsPackage}},
+                ],
+                targets: [
+                    .target(name: "{{Name}}Shared", dependencies: [.product(name: "WingsAPI", package: "{{WingsPackageName}}")]),
+                    .executableTarget(
+                        name: "{{Name}}",
+                        dependencies: ["{{Name}}Shared", .product(name: "Wings", package: "{{WingsPackageName}}")],
+                        resources: [.copy("Web")]
+                    ),
+                ]
+            )
+
+            """,
+        ".swift-version": "{{SwiftVersion}}\n",
+        "Sources/{{Name}}/main.swift": javaScript["Sources/{{Name}}/main.swift"]!
+            .replacingOccurrences(of: "forResource: \"Frontend\"", with: "forResource: \"Web\""),
+        "Sources/{{Name}}/Web/index.html": """
+            <!doctype html>
+            <html lang="en">
+            <head>
+              <meta charset="utf-8">
+              <title>{{Name}}</title>
+              <link rel="stylesheet" href="style.css">
+            </head>
+            <body>
+              <!-- The Swift frontend (Frontend/, built into app/ by `wings dev` / `wings build`) mounts here. -->
+              <script type="module" src="main.js"></script>
+            </body>
+            </html>
+
+            """,
+        "Sources/{{Name}}/Web/main.js": """
+            // Loads the Swift frontend. A file, not an inline script: the Wings CSP blocks inline scripts.
+            import { init } from "./app/index.js";
+
+            await init();
+
+            """,
+        "Sources/{{Name}}/Web/style.css": javaScript["Sources/{{Name}}/Frontend/style.css"]!,
+        "Sources/{{Name}}/Web/.gitignore": """
+            # Built by wings dev / wings build from Frontend/.
+            app/
+            app.new/
+
+            """,
+        "Frontend/Package.swift": """
+            // swift-tools-version: 6.4
+            // The frontend of {{Name}}, in Swift (ElementaryUI), compiled to WebAssembly by `wings dev` and
+            // `wings build` with the toolchain in ../.swift-version and the full Swift SDK for WebAssembly.
+            import PackageDescription
+
+            let package = Package(
+                name: "{{Name}}Frontend",
+                dependencies: [
+                    // Also provides the `swift package js` build plugin (must be a direct dependency).
+                    .package(url: "https://github.com/swiftwasm/JavaScriptKit", from: "0.65.0"),
+                    .package(url: "https://github.com/elementary-swift/elementary-ui", from: "0.10.0"),
+                    {{WingsPackage}},
+                    .package(name: "{{Name}}", path: ".."),
+                ],
+                targets: [
+                    .executableTarget(
+                        name: "{{Name}}Frontend",
+                        dependencies: [
+                            .product(name: "ElementaryUI", package: "elementary-ui"),
+                            .product(name: "WingsClient", package: "{{WingsPackageName}}"),
+                            .product(name: "{{Name}}Shared", package: "{{Name}}"),
+                        ]
+                    )
+                ]
+            )
+
+            """,
+        "Frontend/Sources/{{Name}}Frontend/main.swift": """
+            import ElementaryUI
+            import {{Name}}Shared
+            import WingsClient
+
+            /// The host's commands, typed (generated by @WingsAPI in {{Name}}Shared).
+            let api = {{Name}}APICommands.Client(Wings.invoker)
+
+            /// Click handlers are synchronous; requests are queued and worked off in `.task`.
+            let requests = AsyncStream<String>.makeStream()
+
+            @View
+            struct App {
+                @State var name = ""
+                @State var greeting = ""
+                @State var error = ""
+
+                var body: some View {
+                    div {
+                        h1 { "{{Name}}" }
+                        input(.type(.text), .id("name"))
+                            .bindValue($name)
+                        button(.id("greet")) { "Greet" }
+                            .onClick { requests.continuation.yield(name) }
+                        p(.id("greeting")) { greeting }
+                        p(.id("error")) { error }
+                    }
+                    .task {
+                        for await name in requests.stream { await greet(name) }
+                    }
+                }
+
+                func greet(_ name: String) async {
+                    do {
+                        let result = try await api.greet(name: name)
+                        greeting = "\\(result.text) (#\\(result.count))"
+                        error = ""
+                    } catch {
+                        self.error = (error as? WingsError)?.code ?? "\\(error)"
+                    }
+                }
+            }
+
+            Wings.installEventLoop()
+            Application(App()).mount(in: .body)
+
+            """,
+        "README.md": """
+            # {{Name}}
+
+            A [Wings](https://github.com/CodebyCR/Wings) app with a frontend in Swift: ElementaryUI compiled to
+            WebAssembly, calling the Swift host with typed commands.
+
+            ```sh
+            wings dev          # build the frontend, run with live reload (Swift changes rebuild in seconds)
+            wings build        # release build (optimized frontend + host)
+            WINGS_SELFTEST=1 swift run {{Name}}   # page tests in the real webview (after a build)
+            ```
+
+            The frontend needs the swift.org toolchain from `.swift-version` (via [swiftly](https://www.swift.org/swiftly/))
+            and the Swift SDK for WebAssembly; `wings dev` says what to install if something is missing.
+            Commands are declared once in `Sources/{{Name}}Shared` (`@WingsAPI` protocol).
+
+            """,
+    ]
+
     /// Files of the JavaScript template, path → contents (placeholders not yet replaced).
     static let javaScript: [String: String] = [
         "Package.swift": """
@@ -118,10 +301,8 @@ enum Templates {
             <body>
               <main>
                 <h1>{{Name}}</h1>
-                <form id="greet">
-                  <input id="name" placeholder="Your name" autocomplete="off">
-                  <button>Greet</button>
-                </form>
+                <input id="name" placeholder="Your name" autocomplete="off">
+                <button id="greet">Greet</button>
                 <p id="greeting"></p>
                 <p id="error"></p>
               </main>
@@ -135,13 +316,12 @@ enum Templates {
             // @ts-check – checked against wings.d.ts (`wings types` regenerates it from {{Name}}Shared).
             /// <reference path="./wings.d.ts" />
 
-            const form = /** @type {HTMLFormElement} */ (document.getElementById("greet"));
             const input = /** @type {HTMLInputElement} */ (document.getElementById("name"));
+            const button = /** @type {HTMLButtonElement} */ (document.getElementById("greet"));
             const greeting = /** @type {HTMLElement} */ (document.getElementById("greeting"));
             const error = /** @type {HTMLElement} */ (document.getElementById("error"));
 
-            form.addEventListener("submit", async (event) => {
-              event.preventDefault();
+            button.addEventListener("click", async () => {
               try {
                 const result = await wings.invoke("greet", { name: input.value });
                 greeting.textContent = `${result.text} (#${result.count})`;
@@ -157,25 +337,6 @@ enum Templates {
             body { margin: 2rem; }
             input, button { font-size: 1rem; padding: 0.3rem 0.6rem; }
             #error { color: #c33; }
-
-            """,
-        "Tests/PageSpecs/app.js": """
-            // Runs in the real webview: WINGS_SELFTEST=1 swift run {{Name}}
-            const text = (id) => document.getElementById(id).textContent;
-            const submit = (name) => {
-              document.getElementById("name").value = name;
-              document.getElementById("greet").requestSubmit();
-            };
-
-            test("greets through the Swift host", async () => {
-              submit("Ada");
-              await eventually(() => text("greeting") === "Hello Ada, from Swift! (#1)");
-            });
-
-            test("shows the host's error code", async () => {
-              submit("  ");
-              await eventually(() => text("error") === "empty_name");
-            });
 
             """,
         "Tests/Frontend/package.json": """
@@ -219,7 +380,7 @@ enum Templates {
             };
             const submit = (name) => {
               document.getElementById("name").value = name;
-              document.getElementById("greet").requestSubmit();
+              document.getElementById("greet").click();
             };
 
             test("greets", async () => {

@@ -82,8 +82,8 @@ JSON/Base64 (docs/BENCHMARKS.md).
   (Paritätstest), typisiert mit den erzeugten Typen, JS-Variante des Beispiels in Node getestet
 - TypeScript-Typen (`wings.d.ts`) aus den Command-Signaturen generieren → **erledigt (#12):** `wings-typegen` liest
   das Shared-Modul (dieselbe Quelle wie `@WingsAPI`), geprüft mit `tsc`
-- CLI `wings`: `new`, `dev`, `build` → **Teil 1 erledigt (#13):** `new` mit JS-Vorlage, `dev`, `types`, `build`;
-  Teil 2: Swift-/ElementaryUI-Vorlage
+- CLI `wings`: `new`, `dev`, `build` → **erledigt (#13):** `new` mit JS- oder Swift-Vorlage (ElementaryUI +
+  WingsClient), `dev` (Live Reload, bei Swift-Frontends Wasm-Neubau in ≈3 s), `types`, `build`
 - `.app`-Bundling (Info.plist, Icon, Signieren; Notarisierung später)
 - Mehrere Fenster, Fensteroptionen (Titelleiste, Mindestgröße, Transparenz), Menüs
 
