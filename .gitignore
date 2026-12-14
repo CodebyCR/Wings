@@ -6,3 +6,4 @@ Package.resolved
 node_modules/
 !Examples/ElementaryCounter/Frontend/Package.resolved
 Benchmarks/.data/
+Tools/typecheck/generated/

@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #12 (TypeScript-Typen aus @WingsAPI)** (M1, M2, #43, #11 erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #26 (wings-mocks.js) oder #13 (CLI)** (M1, M2, #43, #11, #12 erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -37,6 +37,7 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | Pfad | Inhalt | Regel |
 |---|---|---|
 | `Sources/WingsShared` | Protokolle `WingsCommand`/`WingsEvent`, `NoOutput`, `WingsCommandRegistering`/`WingsCommandInvoking` – gemeinsamer Vertrag Host ↔ Swift-Frontend | keine Abhängigkeiten, Embedded-tauglich |
+| `Sources/WingsTypeGen` + `Sources/wings-typegen` | TypeScript-Typen (`wings.d.ts`) aus den Quellen eines Shared-Moduls (SwiftSyntax) | Fixture in `Tests/TypeScriptFixtures`, Typtests in `Tools/typecheck` |
 | `Sources/WingsAPI` + `Sources/WingsAPIMacros` | `@WingsAPI`-Makro (swift-syntax) für API-Protokolle in Shared-Modulen | einzige externe Abhängigkeit von Wings |
 | `WingsClient/` | Eigenes Paket fürs Wasm-Frontend: `Wings.invoke/emit/listen/events`, `JSValueEncoder` | volles Wasm-SDK, JavaScriptKit |
 | `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `NavigationPolicy` + `ContentSecurityPolicy`, `DevServer` (Dev-Modus), `EventHub` (Events JS → Swift), `StreamTable` (Streams), `BinaryIPC` (`wings://ipc`), `BridgeMessage` (Wire-Format), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
@@ -47,7 +48,7 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | `Examples/WasmProbe` | Kleinstes Paket für Swift → Wasm (Codable, async), eigenes `Package.swift` | `Scripts/wasm-check.sh` |
 | `Examples/ElementaryCounter` | `Shared` (gemeinsame Typen), `Frontend` (ElementaryUI → Wasm, volles SDK), `Host` (Wings-App, lädt `Web/` oder `WebJS/`), `PageSpecs`, `PageBenchmarks` | `Web/app/` wird erzeugt, nicht eingecheckt |
 | `Benchmarks/` | Tauris Bench-Szenarien als Wings-Apps + `bench_ipc`; Ergebnisse in `Benchmarks/results/` | eigenes Paket, `.data/` ignoriert |
-| `Scripts` | `dev-elementary-example.sh`, `run-benchmarks.sh`, `wasm-check.sh`, `run-wasi.mjs` (WASI-Laufzeit von Node), `wasm-sdk.env`, `build-elementary-example.sh`, `test-wings-client.sh`, `measure-frontends.sh` | |
+| `Scripts` | `check-types.sh`, `dev-elementary-example.sh`, `run-benchmarks.sh`, `wasm-check.sh`, `run-wasi.mjs` (WASI-Laufzeit von Node), `wasm-sdk.env`, `build-elementary-example.sh`, `test-wings-client.sh`, `measure-frontends.sh` | |
 | `Tests/PageSpecs` | JS-Specs für die echte Webview (gegen WingsDemo) | Helfer siehe docs/TESTING.md |
 
 Ablauf eines Aufrufs: `wings.invoke(name, args)` → `webkit.messageHandlers.wings.postMessage`
@@ -167,6 +168,14 @@ keine Überladungen/variadischen/Standard-/`inout`-Parameter. Suffix `Command`, 
 CounterStats` sich nicht selbst verdeckt. Codable/register/Client nur außerhalb von Embedded.
 swift-syntax `600..<605` (wie ElementaryUI/JavaScriptKit); Host-Builds nutzen SwiftPMs vorgebaute swift-syntax
 (kalt 3 s), Wasm-Cross-Builds kompilieren es (wie für ElementaryUI ohnehin).
+
+**TypeScript-Typen (#12):** `swift run wings-typegen <shared-quellen> --output wings.d.ts` liest `@WingsAPI`-
+Protokolle (→ `WingsCommands`: Name → args/result), `WingsEvent`-Typen (→ `WingsEvents`, Name aus `static let
+name`) und die erreichbaren Structs/Enums (CodingKeys, Raw-Value-Enums, Optionals → `?: T | null`, Date → number,
+Data/URL/UUID → string). Kein Makro, weil ein Makro die Felder der Ergebnistypen nicht sieht. `wings` ist dann
+global typisiert, `invoke` nur mit bekannten Namen. Prüfen: `Scripts/check-types.sh` (Beispiel-`wings.d.ts`
+aktuell? Fixture-Typtests mit `@ts-expect-error`, `checkJs` für `WebJS/app.js`; `tsc` 7.0.2 in `Tools/typecheck`),
+läuft in CI. Nach Änderungen an `Shared`: `Scripts/check-types.sh --update`.
 
 **Typisierter Client (#9, Entscheidung 2026-12-14): Frontends bauen mit dem _vollen_ Wasm-SDK.** In Embedded
 startet ein Swift-`Task` nicht (Karte 49); was den Rückweg zu Embedded blockiert, sammelt Karte 50.

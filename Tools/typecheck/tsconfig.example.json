@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "useUnknownInCatchVariables": false },
+  "include": [
+    "../../Examples/ElementaryCounter/Host/Sources/ElementaryCounter/WebJS/app.js",
+    "../../Examples/ElementaryCounter/Host/Sources/ElementaryCounter/WebJS/wings.d.ts"
+  ]
+}

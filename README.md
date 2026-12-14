@@ -35,6 +35,12 @@ let text = try await api.greet(name: "Chris")
 ```
 
 JavaScript frontends call the same commands by name: `await wings.invoke("greet", { name: "Chris" })`.
+`wings-typegen` turns the shared module into `wings.d.ts`, so TypeScript (or JS with `// @ts-check`) checks
+command names, arguments, results and event payloads:
+
+```sh
+swift run wings-typegen Sources/MyShared --output Frontend/wings.d.ts
+```
 
 ```js
 const text = await wings.invoke("greet", { name: "Chris" });   // JS → Swift, typed via Codable
@@ -62,7 +68,7 @@ Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 - [x] `wings://app/` scheme serving the frontend folder (path traversal blocked, `application/wasm` MIME type)
 - [x] Web Inspector toggle, dev mode (Vite, hot reload), page tests in the real webview, CI
 - [x] `@WingsAPI` macro: one protocol → command types, host registration, typed Swift client
-- [ ] Generated TypeScript types (`wings.d.ts`)
+- [x] Generated TypeScript types (`wings-typegen` → `wings.d.ts`, checked with `tsc`)
 - [ ] Capabilities: per-window allowlist of commands
 - [x] Swift SDK for WebAssembly pinned (`.swift-version`), checked in CI
 - [x] Swift→Wasm frontend example (ElementaryUI / JavaScriptKit), page-tested in CI
