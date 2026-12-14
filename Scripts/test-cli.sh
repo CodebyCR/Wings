@@ -2,8 +2,8 @@
 # End-to-end test of the `wings` CLI (#13): creates a fresh project from the JS template (with this
 # checkout as the Wings dependency), builds it, runs its page specs in the real webview, type-checks
 # its frontend against the generated wings.d.ts, runs its frontend tests without the host (Node) and
-# makes a release build (skipped with WINGS_CLI_SKIP_RELEASE=1: a cold release build compiles
-# swift-syntax, ~2 min on an M4, much longer on CI runners).
+# makes a signed .app with `wings bundle` and runs the page specs from inside it (skipped with
+# WINGS_CLI_SKIP_RELEASE=1: a cold release build compiles swift-syntax, ~2 min on an M4, much longer on CI).
 #
 #   Scripts/test-cli.sh           # JavaScript template (also in CI, workflow cli.yml)
 #   Scripts/test-cli.sh --swift   # Swift template: needs swiftly + the Wasm SDK; cold ~5 min, local only
@@ -44,11 +44,15 @@ step "frontend type check (tsc)"
   --lib ES2022,DOM Sources/CliCheck/Frontend/app.js Sources/CliCheck/Frontend/wings.d.ts
 step "frontend tests without the host"
 (cd Tests/Frontend && npm install --no-fund --no-audit --silent && npm test 2>&1 | tail -8)
-step "wings types (up to date) and wings build"
+step "wings types (up to date), wings bundle"
 "$WINGS" types | grep -q "up to date"
 if [ "${WINGS_CLI_SKIP_RELEASE:-0}" = "1" ]; then
-  echo "(release build skipped)"
+  echo "(release build and bundle skipped)"
 else
-  "$WINGS" build | tail -2
+  "$WINGS" bundle | tail -2
+  APP="dist/CliCheck.app"
+  codesign --verify --deep --strict "$APP"
+  step "page specs from inside the .app"
+  WINGS_SELFTEST=1 WINGS_PAGE_TIMEOUT=60 "$APP/Contents/MacOS/CliCheck"
 fi
 step done; echo "CLI OK"

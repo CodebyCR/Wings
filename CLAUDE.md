@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #14 (App-Bundling)** (M1, M2, M3 bis auf #14/#15 erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #15 (Fenster, Fensteroptionen, Menüs)** (M1, M2, M3 bis auf #15 erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -185,6 +185,12 @@ Ressource) + `Frontend/`-Paket (ElementaryUI, `WingsClient`, `<Name>Shared` per 
 Beispiel-Skript (PackageToJS, WASI-Shim per `npm pack`, atomarer Tausch), prüft swiftly/Toolchain/SDK.
 `wings dev`: Frontend ohne `wasm-opt` (Änderung → sichtbar ≈4 s; erster Build ≈3 min), `wings build`: optimiert.
 Beide Vorlagen teilen API, DOM-IDs und Seiten-Spec. Lokal: `Scripts/test-cli.sh --swift` (nicht in CI).
+**`wings bundle` (#14):** Release-Build → `dist/<displayName|app>.app`: Programm in `Contents/MacOS`, alle
+SwiftPM-`*.bundle` nach `Contents/Resources` (SwiftPMs Zugriff sucht dort zuerst – ohne Anpassung, geprüft mit
+umbenanntem `.build`), `Info.plist` aus `bundle` in `wings.json` (identifier, displayName, version, build, icon
+.icns/.png → `sips` + `iconutil`, minimumSystemVersion, signIdentity, extraInfo), signiert ad hoc oder mit
+`--sign <Identität>` (+ Hardened Runtime, Zeitstempel), danach `codesign --verify --deep --strict`.
+Notarisierung offen (Karte 76).
 
 **Frontend-Tests ohne Host (#26):** `JavaScript/wings-mocks.js` setzt ein falsches `wings` mit derselben API wie
 `wings-bridge.js` (Paritätstest führt die echte Brücke in `vm` aus): `mockInvoke(map | fn)` (+ `calls`),

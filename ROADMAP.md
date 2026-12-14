@@ -84,7 +84,7 @@ JSON/Base64 (docs/BENCHMARKS.md).
   das Shared-Modul (dieselbe Quelle wie `@WingsAPI`), geprüft mit `tsc`
 - CLI `wings`: `new`, `dev`, `build` → **erledigt (#13):** `new` mit JS- oder Swift-Vorlage (ElementaryUI +
   WingsClient), `dev` (Live Reload, bei Swift-Frontends Wasm-Neubau in ≈3 s), `types`, `build`
-- `.app`-Bundling (Info.plist, Icon, Signieren; Notarisierung später)
+- `.app`-Bundling (Info.plist, Icon, Signieren; Notarisierung später) → **erledigt (#14):** `wings bundle`
 - Mehrere Fenster, Fensteroptionen (Titelleiste, Mindestgröße, Transparenz), Menüs
 
 ### M4 – Plattformübergreifend

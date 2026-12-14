@@ -4,6 +4,7 @@
 //   wings dev        run with live reload (in a project folder)
 //   wings types      regenerate wings.d.ts from the shared module
 //   wings build      release build
+//   wings bundle     signed .app in dist/
 
 import Foundation
 import WingsCLI
@@ -16,6 +17,8 @@ let usage = """
       dev           run the app with live reload (frontend: reload; Swift: rebuild + restart)
       types         regenerate wings.d.ts from the shared module
       build         release build of the app
+      bundle [--sign <identity>] [--output <folder>]
+                    signed macOS app in dist/ (ad hoc unless an identity is given)
 
     """
 
@@ -56,6 +59,10 @@ do {
         try Commands.types(root: here, config: try ProjectConfig.load(from: here))
     case "build":
         try Commands.build(root: here, config: try ProjectConfig.load(from: here))
+    case "bundle":
+        let identity = option("--sign", in: &arguments)
+        let output = option("--output", in: &arguments).map { URL(fileURLWithPath: $0, relativeTo: here).standardizedFileURL }
+        try AppBundler.bundle(root: here, config: try ProjectConfig.load(from: here), signIdentity: identity, output: output)
     case "help", "--help", "-h":
         print(usage)
     default:

@@ -69,14 +69,14 @@ Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 - [x] Web Inspector toggle, dev mode (Vite, hot reload), page tests in the real webview, CI
 - [x] `@WingsAPI` macro: one protocol → command types, host registration, typed Swift client
 - [x] Generated TypeScript types (`wings-typegen` → `wings.d.ts`, checked with `tsc`)
-- [x] CLI `wings`: `new` (JS or Swift template), `dev`, `types`, `build`
+- [x] CLI `wings`: `new` (JS or Swift template), `dev`, `types`, `build`, `bundle` (signed `.app`)
 - [ ] Capabilities: per-window allowlist of commands
 - [x] Swift SDK for WebAssembly pinned (`.swift-version`), checked in CI
 - [x] Swift→Wasm frontend example (ElementaryUI / JavaScriptKit), page-tested in CI
 - [x] Shared types between host and Wasm (example)
 - [x] Typed Swift client in the Wasm frontend (`WingsClient`: `try await Wings.invoke(…)`, events as `AsyncStream`)
 - [ ] Linux host (WebKitGTK), Windows host (WebView2)
-- [ ] Plugins (dialogs, file system, tray), app bundling
+- [ ] Plugins (dialogs, file system, tray), notarization
 
 ## Layout
 
@@ -94,6 +94,7 @@ cd NoteTaker
 wings dev                                # live reload: frontend reloads, Swift rebuilds + restarts
 wings types                              # wings.d.ts from the shared module
 wings build                              # release build (first one ~2 min: compiles swift-syntax)
+wings bundle                             # signed dist/NoteTaker.app (Info.plist, icon from wings.json)
 ```
 
 `wings new` creates a host app, a shared module with an `@WingsAPI` protocol, a JS frontend type-checked

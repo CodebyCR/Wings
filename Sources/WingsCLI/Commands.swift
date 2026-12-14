@@ -53,8 +53,7 @@ public enum Commands {
         }
         let bin = try run(["swift", "build", "-c", "release", "--show-bin-path"], in: root, capture: true).output
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        print("built \(bin)/\(config.app)")
-        print("(an .app bundle comes with wings bundle, #14)")
+        print("built \(bin)/\(config.app) – `wings bundle` makes a signed .app of it")
     }
 
     // MARK: dev

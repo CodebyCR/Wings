@@ -55,15 +55,22 @@ public enum NewProject {
                 app: name,
                 shared: "Sources/\(name)Shared",
                 frontend: .init(kind: "swift", path: "Sources/\(name)/Web", package: "Frontend", product: "\(name)Frontend"),
-                types: nil
+                types: nil,
+                bundle: defaultBundle(name)
             )
         }
         return ProjectConfig(
             app: name,
             shared: "Sources/\(name)Shared",
             frontend: .init(kind: "js", path: "Sources/\(name)/Frontend"),
-            types: "Sources/\(name)/Frontend/wings.d.ts"
+            types: "Sources/\(name)/Frontend/wings.d.ts",
+            bundle: defaultBundle(name)
         )
+    }
+
+    /// Visible in wings.json so the identifier gets changed before shipping.
+    static func defaultBundle(_ name: String) -> ProjectConfig.BundleSettings {
+        .init(identifier: "com.example.\(name.lowercased())", version: "0.1.0")
     }
 
     /// Creates the project folder `parent/name` and returns it.
