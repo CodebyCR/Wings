@@ -82,6 +82,11 @@ installiert Toolchain (swiftly, `.swift-version`) und SDK (`Scripts/wasm-sdk.env
 in der echten Webview aus (Swift-Frontend lädt von `wings://app`, Klicks ändern Swift-State, Brücke und CSP
 aktiv). Lokal: `Scripts/build-elementary-example.sh`, dann im Host `WINGS_PAGE_TESTS=../PageSpecs swift run`.
 
+## Live Reload
+`DevFrontendTests`: Ordner-Schnappschüsse (neu, geändert, gelöscht), eine Serie von Änderungen ergibt genau ein
+Neuladen nach der Entprellung, ohne Änderung keins, Auflösung von `WINGS_DEV_FRONTEND` (nur Debug-Build).
+Ende-zu-Ende: `Scripts/dev-elementary-example.sh --measure` (echte Änderung → neue Seite, Zeit wird ausgegeben).
+
 ## WingsClient in WebAssembly
 `Scripts/test-wings-client.sh` führt die Swift-Tests von `WingsClient` (z. B. `JSValueEncoder`: exaktes JSON in
 der echten JS-Engine, Rundreise über `JSValueDecoder`) als Wasm unter Node aus. Typisierte Host-API:
