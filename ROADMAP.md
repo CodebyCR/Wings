@@ -95,7 +95,11 @@ JSON/Base64 (docs/BENCHMARKS.md).
   „fetch überall“ verworfen: auf macOS 2,3× langsamer, siehe docs/BENCHMARKS.md); Kern baut und testet unter Linux (CI)
 - Linux-Host mit WebKitGTK (inkl. CI im Container) → **erledigt (#17)**: GTK 4 + WebKitGTK 6.0, Transport fetch,
   Menüs (GMenu), alle 43 Seiten-Specs grün unter Xvfb (lokal Apple `container`, CI `linux.yml`)
-- Windows-Host mit WebView2
+- Windows-Host mit WebView2 → **erledigt als Spike (#18)**: Win32 + WebView2 über eine C++-Schicht, Transport fetch,
+  Menüs; Seiten-Specs grün auf dem GitHub-Runner (`grayscale` der Demo noch ohne Bildbibliothek). Auf echtem
+  Windows 11 noch ungetestet.
+
+**Stand 2026-12-15: M4 erledigt (macOS, Linux, Windows).**
 
 ### M5 – Plugins & Release
 - Plugins: Dialoge, Dateisystem (auf erlaubte Ordner begrenzt), Zwischenablage, Benachrichtigungen, Tray

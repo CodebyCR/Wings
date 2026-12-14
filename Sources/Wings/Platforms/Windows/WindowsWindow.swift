@@ -157,9 +157,6 @@ final class WindowsWindow: PlatformWindow {
     /// True cancels the navigation.
     private func navigationStarting(_ raw: String, mainFrame: Bool) -> Bool {
         guard let url = URL(string: raw) else { return true }
-        if ProcessInfo.processInfo.environment["WINGS_DEBUG_NAVIGATION"] != nil { // TEMP: spike diagnostics
-            FileHandle.standardError.write(Data("Wings: navigation \(raw) main=\(mainFrame) -> \(setup.navigation.decide(url, isMainFrame: mainFrame))\n".utf8))
-        }
         switch setup.navigation.decide(url, isMainFrame: mainFrame) {
         case .allow:
             return false

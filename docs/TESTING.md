@@ -49,7 +49,9 @@ WINGS_TRANSPORT=fetch WINGS_SELFTEST=1 swift run WingsDemo # dieselben Specs üb
 Scripts/linux/run.sh Scripts/linux/page-tests.sh           # alle Specs unter Linux (WebKitGTK, Xvfb)
 ```
 
-Unter Linux laufen alle Specs in WebKitGTK unter Xvfb. `host.platform` („macos“, „linux“, „windows“) trennt
+Unter Linux laufen alle Specs in WebKitGTK unter Xvfb, unter Windows in WebView2 auf dem GitHub-Runner
+(`windows.yml`; lokal: `Scripts/windows/fetch-webview2.ps1 -Copy .build/debug`, dann
+`$env:WINGS_SELFTEST=1; .build/debug/WingsDemo.exe`). `host.platform` („macos“, „linux“, „windows“) trennt
 Prüfungen, die nur ein Toolkit kann (Titelleisten-Stile gibt es nur auf macOS).
 
 - **Frische App pro Spec:** Der Läufer startet die App je Spec als Kindprozess (`WINGS_PAGE_SPEC=<datei>`),

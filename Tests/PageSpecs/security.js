@@ -36,8 +36,15 @@ test("doesn't load foreign pages in an iframe", async () => {
   frame.src = "https://example.com/";
   document.body.append(frame);
   await sleep(500);
-  // Still readable means still our (empty) origin, not example.com.
-  expect("iframe location", frame.contentWindow.location.href, "about:blank");
+  if (host.platform === "windows") {
+    // WebView2 shows Chromium's error page in a frame whose navigation the host cancelled; that page
+    // has an origin of its own, so only "not readable and not opened anywhere" can be checked here.
+    // (The cancelled decision itself is covered by NavigationPolicyTests.)
+    expect("not handed to the browser", (await host.openedExternally()).includes("https://example.com/"), false);
+  } else {
+    // Still readable means still our (empty) origin, not example.com.
+    expect("iframe location", frame.contentWindow.location.href, "about:blank");
+  }
   frame.remove();
 });
 

@@ -73,8 +73,9 @@ The menu bar always has the app menu, Edit (so ⌘C/⌘V work in the web view) a
 
 ## Status
 
-Early prototype for **macOS** (15+) and **Linux** (GTK 4 + WebKitGTK 6.0, e.g. Ubuntu 24.04+), Swift 6.2+.
-Windows (WebView2) is next. On Linux install `libwebkitgtk-6.0-dev`.
+Early prototype for **macOS** (15+), **Linux** (GTK 4 + WebKitGTK 6.0, e.g. Ubuntu 24.04+) and **Windows**
+(Win32 + WebView2, early), Swift 6.2+. On Linux install `libwebkitgtk-6.0-dev`; on Windows run
+`Scripts/windows/fetch-webview2.ps1 -Copy .build/debug` once (WebView2 SDK headers, `WebView2Loader.dll`).
 
 - [x] Typed commands (`Codable` in/out, async, errors as `{ code, message }`)
 - [x] Events in both directions, streams (`AsyncSequence` → `for await`) with cancellation
@@ -92,7 +93,8 @@ Windows (WebView2) is next. On Linux install `libwebkitgtk-6.0-dev`.
 - [x] Typed Swift client in the Wasm frontend (`WingsClient`: `try await Wings.invoke(…)`, events as `AsyncStream`)
 - [x] Host behind a `Platform` protocol; bridge messages over the webview's message handler or `fetch("wings://ipc/")`
 - [x] Linux host (GTK 4 + WebKitGTK 6.0): windows, menus, all page specs green under Xvfb
-- [ ] Windows host (WebView2); Linux packaging (`wings bundle`)
+- [x] Windows host (Win32 + WebView2): windows, menus, page specs green on the CI runner
+- [ ] Linux and Windows packaging (`wings bundle`), CLI on Windows
 - [ ] Plugins (dialogs, file system, tray), notarization
 
 ## Layout
@@ -101,7 +103,7 @@ Windows (WebView2) is next. On Linux install `libwebkitgtk-6.0-dev`.
 |---|---|
 | `Sources/Wings/Bridge` | Platform-independent core: `CommandRegistry`, `Dispatcher`, `EventHub`, `StreamTable`, `BinaryIPC`, wire format, `wings-bridge.js` |
 | `Sources/Wings/Host` | Platform-independent app: `WingsApp`, `WingsWindow`, `AppScheme`, `WindowOptions`, the `Platform` protocol |
-| `Sources/Wings/Platforms` | Platform hosts: `macOS` (AppKit + WKWebView), `Linux` (GTK 4 + WebKitGTK) |
+| `Sources/Wings/Platforms` | Platform hosts: `macOS` (AppKit + WKWebView), `Linux` (GTK 4 + WebKitGTK), `Windows` (Win32 + WebView2 via the C++ layer `CWingsWebView2`) |
 | `Sources/WingsDemo` | Demo app with a plain HTML frontend |
 
 ## Start a project

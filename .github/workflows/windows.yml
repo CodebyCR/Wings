@@ -4,7 +4,7 @@ name: Windows
 # Windows minutes count twice as much as Linux: only changes to Swift code, specs or this setup run it.
 on:
   push:
-    branches: [main, issue-18-windows-host] # TEMP: spike iterations without a PR (and without macOS CI)
+    branches: [main]
     paths: ["Package.swift", "Package.resolved", "Sources/**", "Tests/**", "Scripts/windows/**", ".github/workflows/windows.yml"]
   pull_request:
     paths: ["Package.swift", "Package.resolved", "Sources/**", "Tests/**", "Scripts/windows/**", ".github/workflows/windows.yml"]
@@ -66,15 +66,6 @@ jobs:
         run: |
           Scripts/windows/fetch-webview2.ps1 -Copy .build/debug
           .build/debug/WingsDemo.exe
-
-      # TEMP (spike): one spec with the app's full output and navigation decisions.
-      - name: Diagnose security.js
-        if: always()
-        shell: pwsh
-        env:
-          WINGS_PAGE_SPEC: Tests/PageSpecs/security.js
-          WINGS_DEBUG_NAVIGATION: "1"
-        run: .build/debug/WingsDemo.exe
 
       - name: Upload page test report
         if: always()
