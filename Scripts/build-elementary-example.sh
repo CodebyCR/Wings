@@ -10,7 +10,7 @@ set -eu
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
 VERSION=$(cat .swift-version)
-SDK="swift-${VERSION}-RELEASE_wasm-embedded"
+SDK="swift-${VERSION}-RELEASE_wasm${WINGS_WASM_FLAVOR-}"
 FRONTEND=Examples/ElementaryCounter/Frontend
 OUT="$ROOT/Examples/ElementaryCounter/Host/Sources/ElementaryCounter/Web/app"
 

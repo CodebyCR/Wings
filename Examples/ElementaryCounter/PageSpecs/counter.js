@@ -1,40 +1,43 @@
-// The ElementaryUI counter (Swift → WebAssembly) running in the Wings webview (#7).
+// The ElementaryUI counter (Swift → WebAssembly) in the Wings webview, talking to the Swift host
+// through WingsClient with the shared types from ../Shared (#7, #8, #9).
 
 const ready = () => eventually(() => document.documentElement.dataset.wasmReady !== undefined, { timeout: 10000 });
+const text = (id) => document.getElementById(id)?.textContent;
+const click = (id, times = 1) => { for (let i = 0; i < times; i++) document.getElementById(id).click(); };
 
 test("loads the Swift frontend from wings://app", async () => {
   await ready();
   expect("origin", location.origin, "wings://app");
-  const count = await eventually(() => document.getElementById("count"));
-  expect("initial text", count.textContent, "Count: 0");
+  expect("initial text", await eventually(() => text("count")), "Count: 0");
   return { wasmStartMs: Number(document.documentElement.dataset.wasmReady) };
 });
 
-test("reacts to clicks (state lives in Swift)", async () => {
+test("a reset with nothing to reset shows the host's error code", async () => {
   await ready();
-  const button = await eventually(() => document.getElementById("increment"));
-  for (let i = 0; i < 3; i++) button.click();
-  await eventually(() => document.getElementById("count").textContent === "Count: 3");
+  click("reset");
+  // ResetCounter → host throws CommandError("nothing_to_reset") → WingsError in Swift → shown.
+  await eventually(() => text("error") === "nothing_to_reset");
 });
 
-test("the Swift frontend sends shared types to the host", async () => {
+test("every click reaches the host, in order, and the typed stats come back", async () => {
   await ready();
-  // Events from earlier clicks may still be on their way: start once the host has caught up.
-  const shown = () => Number(document.getElementById("count").textContent.replace("Count: ", ""));
-  const before = await eventually(async () => {
-    const s = await wings.invoke("counterStats");
-    return s.lastCount === shown() ? s : false;
-  });
-  const button = await eventually(() => document.getElementById("increment"));
-  for (let i = 0; i < 2; i++) button.click();
-  // CounterChanged (Swift, Embedded) → JS object → wings.emit → JSON → Codable on the host.
-  const stats = await eventually(async () => {
-    const s = await wings.invoke("counterStats");
-    return s.changes === before.changes + 2 ? s : false;
-  });
-  expect("lastCount", stats.lastCount, before.lastCount + 2);
-  await eventually(() => document.getElementById("count").textContent === `Count: ${stats.lastCount}`);
-  expect("keys", Object.keys(stats).sort().join(), "changes,lastCount");
+  click("increment", 5); // synchronously, faster than the round trips
+  // CounterChanged ×5 (Wings.emit) → host → CounterStatsQuery (Wings.invoke) → CounterStats in Swift.
+  await eventually(() => text("host") === "Host: 5 changes, last 5", { timeout: 5000 });
+  expect("count", text("count"), "Count: 5");
+  expect("error cleared", text("error"), "");
+  const stats = await wings.invoke("counterStats");
+  expect("host lastCount", stats.lastCount, 5);
+  expect("host changes", stats.changes, 5);
+});
+
+test("the host's event reaches Swift (Wings.events)", async () => {
+  await ready();
+  click("reset");
+  // ResetCounter → host emits CounterReset → for await in the frontend's .task → state updates.
+  await eventually(() => text("host") === "Host: reset (was 5)");
+  expect("count", text("count"), "Count: 0");
+  expect("host stats", (await wings.invoke("counterStats")).changes, 0);
 });
 
 test("the Wings bridge works on the same page", async () => {

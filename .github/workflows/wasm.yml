@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       example:
-        description: "Also build the ElementaryUI example and run its page tests (slow cold build)"
+        description: "Also test WingsClient and build the ElementaryUI example with its page tests (slow cold build)"
         type: boolean
         default: false
 
@@ -61,6 +61,18 @@ jobs:
           path: Examples/ElementaryCounter/Frontend/.build
           key: elementary-${{ runner.os }}-${{ hashFiles('.swift-version', 'Examples/ElementaryCounter/Frontend/Package.swift', 'Examples/ElementaryCounter/Frontend/Package.resolved') }}-${{ hashFiles('Examples/ElementaryCounter/Frontend/Sources/**') }}
           restore-keys: elementary-${{ runner.os }}-${{ hashFiles('.swift-version', 'Examples/ElementaryCounter/Frontend/Package.swift', 'Examples/ElementaryCounter/Frontend/Package.resolved') }}-
+
+      - name: Cache WingsClient build
+        if: ${{ inputs.example && !env.ACT }}
+        uses: actions/cache@v4
+        with:
+          path: WingsClient/.build
+          key: wingsclient-${{ runner.os }}-${{ hashFiles('.swift-version', 'WingsClient/Package.swift') }}-${{ hashFiles('WingsClient/Sources/**', 'WingsClient/Tests/**', 'Sources/WingsShared/**') }}
+          restore-keys: wingsclient-${{ runner.os }}-${{ hashFiles('.swift-version', 'WingsClient/Package.swift') }}-
+
+      - name: WingsClient tests (WebAssembly under Node)
+        if: ${{ inputs.example }}
+        run: Scripts/test-wings-client.sh
 
       - name: Build the ElementaryUI example frontend (Swift → Wasm)
         if: ${{ inputs.example }}

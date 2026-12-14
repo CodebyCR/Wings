@@ -19,6 +19,16 @@ app.commands.registerStream("progress") { (job: Job) in someAsyncSequence }   //
 app.run()
 ```
 
+With a frontend in Swift (WebAssembly), commands and events are shared types and calls are typed:
+
+```swift
+// Shared module (host + frontend)
+struct Greet: WingsCommand, Codable { typealias Output = String; static let name = "greet"; var name: String }
+
+app.commands.register(Greet.self) { greet in "Hello \(greet.name)" }   // host
+let text = try await Wings.invoke(Greet(name: "Chris"))                // frontend (WingsClient)
+```
+
 ```js
 const text = await wings.invoke("greet", { name: "Chris" });   // JS → Swift, typed via Codable
 wings.listen("tick", (time) => console.log(time));             // events from Swift
@@ -49,7 +59,7 @@ Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 - [x] Swift SDK for WebAssembly pinned (`.swift-version`), checked in CI
 - [x] Swift→Wasm frontend example (ElementaryUI / JavaScriptKit), page-tested in CI
 - [x] Shared types between host and Wasm (example)
-- [ ] Typed Swift client for commands in the Wasm frontend
+- [x] Typed Swift client in the Wasm frontend (`WingsClient`: `try await Wings.invoke(…)`, events as `AsyncStream`)
 - [ ] Linux host (WebKitGTK), Windows host (WebView2)
 - [ ] Plugins (dialogs, file system, tray), app bundling
 

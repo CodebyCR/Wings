@@ -70,6 +70,15 @@ public final class EventHub: @unchecked Sendable {
         }
     }
 
+    /// Listens to a typed event from a shared module: `app.events.listen(Saved.self) { saved in … }`.
+    @discardableResult
+    public func listen<Event: WingsEvent & Decodable>(
+        _ event: Event.Type,
+        _ handler: @escaping @Sendable (Event) async -> Void
+    ) -> EventSubscription {
+        listen(Event.name) { (payload: Event) in await handler(payload) }
+    }
+
     /// Number of listeners for `event`.
     public func listenerCount(for event: String) -> Int {
         lock.withLock { listeners[event]?.count ?? 0 }

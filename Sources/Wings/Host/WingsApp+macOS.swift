@@ -112,6 +112,11 @@ public final class WingsApp: NSObject {
         webView.evaluateJavaScript(script)
     }
 
+    /// Sends a typed event from a shared module to the page (`Wings.events(Event.self)` in a Swift frontend).
+    public func emit<Event: WingsEvent & Encodable>(_ event: Event) {
+        emit(Event.name, event)
+    }
+
     // MARK: Page tests
 
     /// Child side of `PageTestRunner`: runs one spec in the page once it has loaded, prints the

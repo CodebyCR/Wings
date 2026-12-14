@@ -81,6 +81,12 @@ installiert Toolchain (swiftly, `.swift-version`) und SDK (`Scripts/wasm-sdk.env
 in der echten Webview aus (Swift-Frontend lädt von `wings://app`, Klicks ändern Swift-State, Brücke und CSP
 aktiv). Lokal: `Scripts/build-elementary-example.sh`, dann im Host `WINGS_PAGE_TESTS=../PageSpecs swift run`.
 
+## WingsClient in WebAssembly
+`Scripts/test-wings-client.sh` führt die Swift-Tests von `WingsClient` (z. B. `JSValueEncoder`: exaktes JSON in
+der echten JS-Engine, Rundreise über `JSValueDecoder`) als Wasm unter Node aus. Typisierte Host-API:
+`TypedAPITests`. Ende-zu-Ende: Specs des ElementaryCounter-Beispiels (Fehlercode, Reihenfolge, typisierte
+Rückgabe, Host-Event per `Wings.events`).
+
 ## Frontend-Tests (M3)
 `wings-mocks.js` nach Tauris `mockIPC`: `mockInvoke(handler)`, `mockEvents()`, `clearMocks()` –
 damit lassen sich Frontends im Browser oder in Node testen, ohne Host.
