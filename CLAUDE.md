@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #22, dann #1**
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #1** (#22 erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -36,14 +36,18 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 
 | Pfad | Inhalt | Regel |
 |---|---|---|
-| `Sources/Wings/Bridge` | `CommandRegistry`, `BridgeMessage` (Wire-Format), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
+| `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `BridgeMessage` (Wire-Format), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
 | `Sources/Wings/Host` | `AssetResolver` (geteilt), `WingsApp+macOS` (AppKit + WKWebView) | je Plattform ein Host |
 | `Sources/WingsDemo` | Demo-App, Frontend in `Frontend/` | Selbsttest über `WINGS_SELFTEST=1` |
 
 Ablauf eines Aufrufs: `wings.invoke(name, args)` → `webkit.messageHandlers.wings.postMessage`
-(`WKScriptMessageHandlerWithReply`) → `BridgeMessage.reply` → `CommandRegistry.invoke` → JSON
+(`WKScriptMessageHandlerWithReply`) → Host baut `InvokeRequest` (Herkunft des Frames, Hauptframe, Invoke-Key)
+→ `Dispatcher` prüft Hauptframe, Herkunft (`wings://app`) und Schlüssel → `CommandRegistry.invoke` → JSON
 `{ok, value}` / `{ok:false, error:{code,message}}` zurück an das Promise.
 Events: `WingsApp.emit` → `evaluateJavaScript("window.wings?._emit(…)")`.
+Invoke-Key: pro `WingsApp` zufällig (256 Bit), ins Bridge-Script eingesetzt (`__WINGS_INVOKE_KEY__`), bleibt
+in dessen Closure. Abgelehnte Aufrufe: `forbidden_frame`, `forbidden_origin`, `invalid_invoke_key` – geprüft
+**vor** der Command-Suche, damit fremde Seiten nicht erfahren, welche Commands es gibt.
 Assets: Schema `wings://app/<pfad>` → `AssetResolver` (Pfad-Traversal blockiert, MIME inkl. `application/wasm`).
 
 ## Entscheidungen (mit Grund)

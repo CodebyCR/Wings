@@ -56,9 +56,17 @@ MainActor.assumeIsolated {
                         const info = await wings.invoke("systemInfo");
                         let error = null;
                         try { await wings.invoke("doesNotExist"); } catch (e) { error = e.code; }
+                        // Bypassing wings.invoke: the page can reach the message handler but not
+                        // the invoke key, so the host must refuse these calls.
+                        const raw = window.webkit.messageHandlers.wings;
+                        const noKey = JSON.parse(await raw.postMessage({ command: "greet", arguments: "{}" }));
+                        const wrongKey = JSON.parse(await raw.postMessage({ command: "greet", arguments: "{}", key: "guess" }));
+                        if (noKey.error?.code !== "invalid_invoke_key" || wrongKey.error?.code !== "invalid_invoke_key") {
+                            throw new Error("call without invoke key was not refused: " + JSON.stringify({ noKey, wrongKey }));
+                        }
                         const tick = await new Promise(resolve => wings.listen("tick", resolve));
                         return JSON.stringify({ greeting, cores: info.processorCount, error, tick,
-                                                title: document.title });
+                                                keyCheck: noKey.error.code, title: document.title });
                         """)
                     print("SELFTEST OK", result ?? "nil")
                     exit(0)
