@@ -9,7 +9,7 @@ let package = Package(
     products: [.library(name: "CounterShared", targets: ["CounterShared"])],
     dependencies: [.package(name: "Wings", path: "../../..")],
     targets: [
-        .target(name: "CounterShared", dependencies: [.product(name: "WingsShared", package: "Wings")]),
+        .target(name: "CounterShared", dependencies: [.product(name: "WingsAPI", package: "Wings")]),
         .testTarget(name: "CounterSharedTests", dependencies: ["CounterShared"]),
     ]
 )

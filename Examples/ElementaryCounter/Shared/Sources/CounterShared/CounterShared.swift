@@ -2,14 +2,18 @@
 //  CounterShared
 //
 //  Commands and events of the ElementaryCounter example, defined once for host and frontend. The
-//  host registers them with `app.commands.register(CounterStatsQuery.self) { … }`, the Swift frontend
-//  calls them with `try await Wings.invoke(CounterStatsQuery())`.
+//  commands are the protocol `CounterAPI`; `@WingsAPI` generates `CounterAPICommands` with the command
+//  types, `register(_:on:)` for the host and a `Client` for the Swift frontend:
+//
+//      CounterAPICommands.register(CounterService(…), on: app.commands)   // host
+//      let api = CounterAPICommands.Client(Wings.invoker)                  // frontend
+//      let stats = try await api.counterStats()
 //
 //  `Codable` is added only outside Embedded Swift, which has none (see the board card about Embedded
 //  blockers). The frontend currently builds with the full Wasm SDK, where it is available.
 //
 
-import WingsShared
+import WingsAPI
 
 /// Frontend → host, after every click.
 public struct CounterChanged: WingsEvent, Equatable {
@@ -34,20 +38,13 @@ public struct CounterStats: Sendable, Equatable {
     }
 }
 
-/// Asks the host for its `CounterStats`.
-public struct CounterStatsQuery: WingsCommand, Equatable {
-    public typealias Output = CounterStats
-    public static let name = "counterStats"
-
-    public init() {}
-}
-
-/// Resets the host's stats; fails with `nothing_to_reset` when there is nothing to reset.
-public struct ResetCounter: WingsCommand, Equatable {
-    public typealias Output = CounterStats
-    public static let name = "resetCounter"
-
-    public init() {}
+/// The commands. The method names are the command names (`wings.invoke("counterStats")` in JavaScript).
+@WingsAPI
+public protocol CounterAPI: Sendable {
+    /// What the host has seen.
+    func counterStats() async throws -> CounterStats
+    /// Resets the host's stats; fails with `nothing_to_reset` when there is nothing to reset.
+    func resetCounter() async throws -> CounterStats
 }
 
 /// Host → frontend, after a reset.
@@ -63,7 +60,5 @@ public struct CounterReset: WingsEvent, Equatable {
 #if !hasFeature(Embedded)
 extension CounterChanged: Codable {}
 extension CounterStats: Codable {}
-extension CounterStatsQuery: Codable {}
-extension ResetCounter: Codable {}
 extension CounterReset: Codable {}
 #endif

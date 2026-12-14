@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #11 (@Command-Makro)** (M1, M2 und #43 Dev-Loop erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #12 (TypeScript-Typen aus @WingsAPI)** (M1, M2, #43, #11 erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -36,7 +36,8 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 
 | Pfad | Inhalt | Regel |
 |---|---|---|
-| `Sources/WingsShared` | Protokolle `WingsCommand`/`WingsEvent`, `NoOutput` – gemeinsamer Vertrag Host ↔ Swift-Frontend | keine Abhängigkeiten, Embedded-tauglich |
+| `Sources/WingsShared` | Protokolle `WingsCommand`/`WingsEvent`, `NoOutput`, `WingsCommandRegistering`/`WingsCommandInvoking` – gemeinsamer Vertrag Host ↔ Swift-Frontend | keine Abhängigkeiten, Embedded-tauglich |
+| `Sources/WingsAPI` + `Sources/WingsAPIMacros` | `@WingsAPI`-Makro (swift-syntax) für API-Protokolle in Shared-Modulen | einzige externe Abhängigkeit von Wings |
 | `WingsClient/` | Eigenes Paket fürs Wasm-Frontend: `Wings.invoke/emit/listen/events`, `JSValueEncoder` | volles Wasm-SDK, JavaScriptKit |
 | `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `NavigationPolicy` + `ContentSecurityPolicy`, `DevServer` (Dev-Modus), `EventHub` (Events JS → Swift), `StreamTable` (Streams), `BinaryIPC` (`wings://ipc`), `BridgeMessage` (Wire-Format), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
 | `Sources/Wings/Host` | `AssetResolver` (geteilt), `WingsApp+macOS` (AppKit + WKWebView) | je Plattform ein Host |
@@ -156,6 +157,16 @@ Host prüfen: `cd Examples/ElementaryCounter/Host && WINGS_PAGE_TESTS=../PageSpe
 (2 MB gzip), App-Start 33 ms; Embedded 346 KB (113 KB gzip), 3 ms; kalter Build ~3 min, inkrementell ~8 s.
 Messen: `Scripts/measure-frontends.sh [--build-times] [RUNS]` (Swift voll, Swift Embedded, JS-Variante
 `WebJS/`, Host mit `COUNTER_FRONTEND=js`). Ergebnis und Empfehlung: ROADMAP.md (#10), docs/BENCHMARKS.md.
+
+**`@WingsAPI` (#11, Entscheidung 2026-12-14: API als Protokoll im Shared-Modul):** an einem Protokoll mit
+`async throws`-Methoden erzeugt es `<Protokoll>Commands` mit je Methode `<Methode>Command: WingsCommand`
+(Parameter = Felder, Ergebnis = `Output`, `Void` → `NoOutput`, Name = Methodenname), `register(_:on:)` (Host,
+über `WingsCommandRegistering`, das `CommandRegistry` erfüllt) und `Client` (erfüllt das Protokoll, ruft über
+`WingsCommandInvoking`, z. B. `Wings.invoker`). Diagnosen: nur Methoden, `async throws` ohne Typ, nicht generisch,
+keine Überladungen/variadischen/Standard-/`inout`-Parameter. Suffix `Command`, damit `func counterStats() ->
+CounterStats` sich nicht selbst verdeckt. Codable/register/Client nur außerhalb von Embedded.
+swift-syntax `600..<605` (wie ElementaryUI/JavaScriptKit); Host-Builds nutzen SwiftPMs vorgebaute swift-syntax
+(kalt 3 s), Wasm-Cross-Builds kompilieren es (wie für ElementaryUI ohnehin).
 
 **Typisierter Client (#9, Entscheidung 2026-12-14): Frontends bauen mit dem _vollen_ Wasm-SDK.** In Embedded
 startet ein Swift-`Task` nicht (Karte 49); was den Rückweg zu Embedded blockiert, sammelt Karte 50.

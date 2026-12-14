@@ -9,6 +9,8 @@
 import Foundation
 @_exported import WingsShared
 
+extension CommandRegistry: WingsCommandRegistering {}
+
 /// Arguments for commands that take none (`wings.invoke("name")`).
 public struct NoArguments: Codable, Sendable {
     public init() {}
