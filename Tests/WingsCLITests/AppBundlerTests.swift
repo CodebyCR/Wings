@@ -40,7 +40,9 @@ struct AppBundlerTests {
         #expect(AppBundler.iconSizes.contains { $0 == ("icon_16x16.png", 16) })
     }
 
-    @Test func pngBecomesAnIcns() throws {
+    /// Needs `sips` and `iconutil` (macOS only, like `wings bundle` for now).
+    @Test(.enabled(if: FileManager.default.isExecutableFile(atPath: "/usr/bin/iconutil")))
+    func pngBecomesAnIcns() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "wings-icon-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }

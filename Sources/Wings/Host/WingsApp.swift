@@ -1,17 +1,16 @@
 //
-//  WingsApp+macOS.swift
+//  WingsApp.swift
 //  Wings
 //
-//  macOS host: windows with a WKWebView each (the system webview, nothing bundled), the bridge
-//  script, a `wings://` scheme that serves the frontend folder, and the menu bar.
+//  A Wings app: windows with the system webview each (nothing bundled), the bridge, a `wings://`
+//  scheme that serves the frontend folder, and menus. Platform independent; the toolkit sits behind
+//  `Platform` (`MacPlatform` on macOS).
 //
 
-#if os(macOS)
-import AppKit
-import WebKit
+import Foundation
 
 @MainActor
-public final class WingsApp: NSObject {
+public final class WingsApp {
     public static let scheme = "wings"
     /// The only origin that may run commands and stay in the window.
     public static let appOrigin = Origin(scheme: scheme, host: "app")
@@ -34,13 +33,16 @@ public final class WingsApp: NSObject {
 
     /// Receives web links the page navigates to (or opens in a new window) instead of the
     /// webview. Defaults to the system's default browser / handler.
-    public var openExternally: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
+    public lazy var openExternally: @MainActor (URL) -> Void = { [unowned self] in self.platform.openExternally($0) }
+
+    /// The windowing toolkit (AppKit on macOS).
+    let platform: any Platform
 
     /// Secret the bridge script sends with every invoke; new for each app instance.
     private let invokeKey = Dispatcher.makeInvokeKey()
+    /// How bridge messages travel; the platform's default unless `WINGS_TRANSPORT` forces one.
+    private let transport: BridgeTransport
     private let assets: AssetResolver
-    private let delegate = AppDelegate()
-    private var menuBar: MenuBar?
     private var launched = false
     private var pendingWindows: [(label: String?, options: WindowOptions, path: String)] = []
     private var nextWindowNumber = 2
@@ -55,7 +57,12 @@ public final class WingsApp: NSObject {
 
     /// - Parameter frontend: Folder with `index.html` (and JS, CSS, Wasm …). In debug builds
     ///   `WINGS_DEV_FRONTEND=<folder>` serves another folder instead and reloads the page when it changes.
-    public init(frontend: URL, options: WindowOptions) {
+    public convenience init(frontend: URL, options: WindowOptions) {
+        self.init(frontend: frontend, options: options, platform: makeCurrentPlatform())
+    }
+
+    /// With another platform, e.g. a fake one in tests.
+    init(frontend: URL, options: WindowOptions, platform: any Platform, transport: BridgeTransport? = nil) {
         var root = frontend
         var watched: URL?
         switch DevServer.resolveFrontend() {
@@ -64,7 +71,7 @@ public final class WingsApp: NSObject {
         case .watched(let folder):
             root = folder
             watched = folder
-            setvbuf(stdout, nil, _IOLBF, 0) // line-buffered, so tools see the dev messages right away
+            StandardOutput.makeLineBuffered() // line-buffered, so tools see the dev messages right away
             print("Wings: dev frontend \(folder.path), reloading on changes")
         case .ignored(let reason):
             print("Wings: \(reason)")
@@ -72,7 +79,8 @@ public final class WingsApp: NSObject {
         self.assets = AssetResolver(root: root)
         self.watchedFrontend = watched
         self.options = options
-        super.init()
+        self.platform = platform
+        self.transport = transport ?? BridgeTransport.resolve(platformDefault: platformDefaultTransport)
     }
 
     /// Shows the main window and runs the app until the last window closes.
@@ -86,11 +94,7 @@ public final class WingsApp: NSObject {
         if let spec = ProcessInfo.processInfo.environment[PageTestRunner.specVariable] {
             prepareForPageSpec(at: URL(fileURLWithPath: spec))
         }
-        let application = NSApplication.shared
-        application.setActivationPolicy(.regular)
-        delegate.onLaunch = { [unowned self] in self.launch() }
-        application.delegate = delegate
-        application.run()
+        platform.run { [unowned self] in self.launch() }
         exit(0)
     }
 
@@ -116,7 +120,7 @@ public final class WingsApp: NSObject {
         let resolvedLabel = label ?? nextLabel()
         let window = WingsWindow(
             app: self, label: resolvedLabel, options: options, url: url(for: path),
-            environment: WindowEnvironment(invokeKey: invokeKey, allowedOrigins: allowedOrigins, assets: assets)
+            environment: WindowEnvironment(invokeKey: invokeKey, allowedOrigins: allowedOrigins, assets: assets, transport: transport)
         )
         if resolvedLabel == "main" {
             window.onLoad = { [unowned self] _ in
@@ -157,7 +161,7 @@ public final class WingsApp: NSObject {
 
     /// Ends the app.
     public func quit() {
-        NSApp.terminate(nil)
+        platform.quit()
     }
 
     /// Sends an event to `wings.listen(name, …)` callbacks in every window. To reach one window,
@@ -176,16 +180,13 @@ public final class WingsApp: NSObject {
     /// The window the user works in: the key window, or – while the app isn't active – the
     /// front-most one; else the main window. Menu events (`AppMenuItem.emit`) go here.
     public var keyWindow: WingsWindow? {
-        if let key = windows.first(where: \.isKey) { return key }
-        for nsWindow in NSApp.orderedWindows {
-            if let window = windows.first(where: { $0.nsWindow === nsWindow }) { return window }
-        }
-        return mainWindow
+        windows.first(where: \.isKey) ?? windows.first(where: \.platformWindow.isFront) ?? mainWindow
     }
 
     // MARK: Launch
 
-    private func launch() {
+    /// Called once the event loop runs (internal for tests: `run()` never returns).
+    func launch() {
         switch DevServer.resolve(configured: options.devServerURL) {
         case .bundled:
             break
@@ -197,9 +198,9 @@ public final class WingsApp: NSObject {
             print("Wings: \(reason)")
         }
 
-        let menuBar = MenuBar { [unowned self] event in self.keyWindow?.emit(event, Optional<String>.none) }
-        menuBar.install(appName: appName, menus: menus)
-        self.menuBar = menuBar
+        platform.installMenus(appName: appName, menus: menus) { [unowned self] event in
+            self.keyWindow?.emit(event, Optional<String>.none)
+        }
 
         launched = true
         openWindow("main", options: options)
@@ -218,11 +219,10 @@ public final class WingsApp: NSObject {
             watcher.start()
             frontendWatcher = watcher
         }
-        NSApp.activate()
     }
 
     private var appName: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? options.title
+        platform.bundleName ?? options.title
     }
 
     // MARK: Page tests
@@ -251,14 +251,14 @@ public final class WingsApp: NSObject {
                     let result = try await app.evaluate(PageTestRunner.pageScript(spec: source))
                     print(PageTestRunner.resultLine(json: result as? String ?? "[]"))
                 } catch {
-                    var message = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? "\(error)"
+                    var message = (error as? JavaScriptError)?.message ?? "\(error)"
                     // WebKit drops the call when the spec awaits a promise nothing can settle.
                     if message.contains("no longer reachable") {
                         message = "the spec never finished: it awaits a promise that can never settle"
                     }
                     print(PageTestRunner.errorLine(message))
                 }
-                fflush(stdout)
+                StandardOutput.flush()
                 exit(0)
             }
         }
@@ -287,57 +287,17 @@ public final class WingsApp: NSObject {
                 return true
             }
         }
-        commands.register(PageTestRunner.menusCommand) { () async -> [PageTestRunner.MenuInfo] in
-            await MainActor.run { NSApp.mainMenu.map(PageTestRunner.MenuInfo.list) ?? [] }
+        commands.register(PageTestRunner.menusCommand) { @MainActor [weak self] () -> [PageTestRunner.MenuInfo] in
+            self?.platform.menuInfo() ?? []
         }
-        commands.register(PageTestRunner.performMenuCommand) { (arguments: PageTestRunner.MenuPath) async throws -> Bool in
-            try await MainActor.run {
-                let parts = arguments.path.split(separator: "/").map(String.init)
-                guard parts.count == 2,
-                      let menu = NSApp.mainMenu?.items.first(where: { $0.title == parts[0] })?.submenu,
-                      let index = menu.items.firstIndex(where: { $0.title == parts[1] }) else {
-                    throw CommandError(code: "no_menu_item", message: "No menu item '\(arguments.path)'.")
-                }
-                menu.performActionForItem(at: index)
-                return true
-            }
+        commands.register(PageTestRunner.performMenuCommand) { @MainActor [weak self] (arguments: PageTestRunner.MenuPath) throws -> Bool in
+            try self?.platform.performMenuItem(arguments.path)
+            return true
         }
     }
 }
 
-// MARK: - Page test support
-
-extension WingsWindow {
-    var testInfo: PageTestRunner.WindowInfo {
-        PageTestRunner.WindowInfo(
-            label: label, title: title, url: url?.absoluteString ?? "",
-            width: Double(nsWindow.contentLayoutRect.width), height: Double(nsWindow.contentLayoutRect.height),
-            minWidth: Double(nsWindow.contentMinSize.width), minHeight: Double(nsWindow.contentMinSize.height),
-            titlebarTransparent: nsWindow.titlebarAppearsTransparent, titleVisible: nsWindow.titleVisibility == .visible,
-            fullSizeContent: nsWindow.styleMask.contains(.fullSizeContentView), opaque: nsWindow.isOpaque, isKey: isKey,
-            isFront: NSApp.orderedWindows.first(where: { $0.isVisible }) === nsWindow
-        )
-    }
-}
-
-extension PageTestRunner.MenuInfo {
-    @MainActor
-    static func list(_ bar: NSMenu) -> [PageTestRunner.MenuInfo] {
-        bar.items.compactMap { holder in
-            guard let menu = holder.submenu else { return nil }
-            return PageTestRunner.MenuInfo(title: holder.title, items: menu.items.filter { !$0.isSeparatorItem }.map {
-                PageTestRunner.MenuInfo.Item(title: $0.title, key: $0.keyEquivalent, modifiers: describe($0.keyEquivalentModifierMask))
-            })
-        }
-    }
-
-    private static func describe(_ flags: NSEvent.ModifierFlags) -> String {
-        (flags.contains(.control) ? "ctrl+" : "") + (flags.contains(.option) ? "opt+" : "")
-            + (flags.contains(.shift) ? "shift+" : "") + (flags.contains(.command) ? "cmd+" : "")
-    }
-}
-
-// MARK: - AppKit plumbing
+// MARK: - Plumbing
 
 /// URLs handed to `openExternally` during a page spec.
 private final class OpenedURLs: @unchecked Sendable {
@@ -348,16 +308,13 @@ private final class OpenedURLs: @unchecked Sendable {
     var all: [String] { lock.withLock { urls } }
 }
 
-@MainActor
-private final class AppDelegate: NSObject, NSApplicationDelegate {
-    var onLaunch: (() -> Void)?
+// MARK: - Platform choice
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        onLaunch?()
-    }
-
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
-    }
-}
+#if os(macOS)
+@MainActor private func makeCurrentPlatform() -> any Platform { MacPlatform() }
+/// WKScriptMessage with reply: about 2× faster than fetch and knows the sending frame (docs/BENCHMARKS.md).
+private let platformDefaultTransport = BridgeTransport.message
+#else
+@MainActor private func makeCurrentPlatform() -> any Platform { UnsupportedPlatform() }
+private let platformDefaultTransport = BridgeTransport.fetch
 #endif

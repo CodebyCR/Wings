@@ -65,10 +65,12 @@ let package = Package(
         ),
         // Target name differs from the product: "wings" would clash with Sources/Wings on
         // case-insensitive file systems (macOS default).
-        .executableTarget(name: "WingsCommandLine", dependencies: ["WingsCLI"]),
+        .executableTarget(name: "WingsCommandLine", dependencies: ["WingsCLI", "CWingsSupport"]),
+        // stdio helpers Swift 6 can't express portably (Glibc's `stdout` is a mutable C global).
+        .target(name: "CWingsSupport"),
         .target(
             name: "Wings",
-            dependencies: ["WingsShared"],
+            dependencies: ["WingsShared", "CWingsSupport"],
             resources: [.copy("Bridge/wings-bridge.js"), .copy("Testing/page-test-harness.js")]
         ),
         .executableTarget(

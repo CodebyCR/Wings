@@ -1,0 +1,151 @@
+import Foundation
+import Testing
+@testable import Wings
+
+/// `WingsApp` and `WingsWindow` on a fake platform: window bookkeeping, events, menus and what the
+/// webview reports, without AppKit. Each platform only has to move bytes and events.
+@MainActor
+@Suite("App on a fake platform")
+struct WingsAppTests {
+    let platform = FakePlatform()
+    let app: WingsApp
+
+    init() {
+        app = WingsApp(
+            frontend: URL(fileURLWithPath: "/nonexistent"), options: WindowOptions(title: "Test"),
+            platform: platform, transport: .fetch
+        )
+    }
+
+    func launch() {
+        app.launch()
+    }
+
+    @Test func opensTheMainWindowAtLaunchAndPendingOnesAfter() {
+        #expect(app.openWindow("early", options: WindowOptions(title: "Early"), path: "/early.html") == nil)
+        #expect(app.windows.isEmpty)
+        launch()
+        #expect(app.windows.map(\.label) == ["main", "early"])
+        #expect(platform.windows.map(\.loaded) == [URL(string: "wings://app/"), URL(string: "wings://app/early.html")])
+        #expect(app.mainWindow?.title == "Test")
+    }
+
+    @Test func reusesLabelsAndNumbersUnlabelledWindows() throws {
+        launch()
+        let settings = try #require(app.openWindow("settings", options: WindowOptions(title: "Settings")))
+        #expect(app.openWindow("settings", options: WindowOptions(title: "Other")) === settings)
+        #expect(platform.windows[1].focused == 1)
+        #expect(app.openWindow(options: WindowOptions(title: "A"))?.label == "window-2")
+        #expect(app.openWindow(options: WindowOptions(title: "B"))?.label == "window-3")
+        #expect(platform.windows.count == 4)
+    }
+
+    @Test func handsEachWindowTheSameKeyAndItsOwnEndpoint() throws {
+        launch()
+        app.openWindow("second", options: WindowOptions(title: "Second", contentSecurityPolicy: nil))
+        let (main, second) = (platform.windows[0].setup, platform.windows[1].setup)
+        #expect(main.transport == .fetch && main.schemeName == "wings")
+        #expect(main.bridgeScript.contains(#"const transport = "fetch";"#))
+        #expect(main.ipc.dispatcher.invokeKey == second.ipc.dispatcher.invokeKey)
+        #expect(main.ipc !== second.ipc)
+        #expect(main.scheme.contentSecurityPolicy == ContentSecurityPolicy.default)
+        #expect(second.scheme.contentSecurityPolicy == nil)
+        #expect(main.navigation.allowedOrigins == [WingsApp.appOrigin])
+    }
+
+    @Test func emitsToAllWindowsOrOne() throws {
+        launch()
+        app.openWindow("second", options: WindowOptions(title: "Second"))
+        app.emit("tick", 1)
+        app.window("second")?.emit("only", "you")
+        #expect(platform.windows[0].scripts == [#"window.wings?._emit("tick", 1);"#])
+        #expect(platform.windows[1].scripts == [#"window.wings?._emit("tick", 1);"#, #"window.wings?._emit("only", "you");"#])
+    }
+
+    @Test func sendsMenuEventsToTheKeyOrFrontWindow() throws {
+        app.menus = [AppMenu("Demo", [.emit("Hello", shortcut: "cmd+shift+h", event: "menu:hello")])]
+        launch()
+        app.openWindow("second", options: WindowOptions(title: "Second"))
+        #expect(platform.installed?.appName == "Test")
+        #expect(platform.installed?.menus.map(\.title) == ["Demo"])
+
+        platform.windows[1].isFront = true
+        platform.installed?.emit("menu:hello")
+        #expect(platform.windows[1].scripts.last == #"window.wings?._emit("menu:hello", null);"#)
+
+        platform.windows[0].isKey = true
+        platform.installed?.emit("menu:hello")
+        #expect(platform.windows[0].scripts.last == #"window.wings?._emit("menu:hello", null);"#)
+    }
+
+    @Test func followsWhatTheWebViewReports() throws {
+        var loads = 0
+        app.onLoad = { _ in loads += 1 }
+        var opened: [URL] = []
+        app.openExternally = { opened.append($0) }
+        launch()
+        let main = platform.windows[0]
+
+        main.delegate?.webViewDidFinishLoad()
+        #expect(loads == 1)
+        main.delegate?.webViewOpensExternally(URL(string: "https://example.com")!)
+        #expect(opened == [URL(string: "https://example.com")!])
+        main.delegate?.webViewRequestsWindow(for: URL(string: "wings://app/second.html?x=1")!)
+        #expect(platform.windows.last?.loaded == URL(string: "wings://app/second.html?x=1"))
+        #expect(app.windows.count == 2)
+
+        platform.windows.last?.delegate?.windowDidClose()
+        #expect(app.windows.map(\.label) == ["main"])
+    }
+}
+
+@MainActor
+final class FakePlatform: Platform {
+    var windows: [FakeWindow] = []
+    var installed: (appName: String, menus: [AppMenu], emit: @MainActor (String) -> Void)?
+    func run(onLaunch: @escaping @MainActor () -> Void) { onLaunch() }
+    func makeWindow(options: WindowOptions, setup: WebViewSetup) -> any PlatformWindow {
+        let window = FakeWindow(title: options.title, setup: setup)
+        windows.append(window)
+        return window
+    }
+    func installMenus(appName: String, menus: [AppMenu], emit: @escaping @MainActor (String) -> Void) {
+        installed = (appName, menus, emit)
+    }
+    func openExternally(_ url: URL) {}
+    func quit() {}
+    var bundleName: String? { nil }
+    func menuInfo() -> [PageTestRunner.MenuInfo] { [] }
+    func performMenuItem(_ path: String) throws {}
+}
+
+@MainActor
+final class FakeWindow: PlatformWindow {
+    weak var delegate: (any PlatformWindowDelegate)?
+    var title: String
+    let setup: WebViewSetup
+    var loaded: URL?
+    var scripts: [String] = []
+    var focused = 0
+    var isKey = false
+    var isFront = false
+
+    init(title: String, setup: WebViewSetup) {
+        self.title = title
+        self.setup = setup
+    }
+
+    var url: URL? { loaded }
+    func load(_ url: URL) { loaded = url }
+    func runScript(_ script: String) { scripts.append(script) }
+    func evaluate(_ functionBody: String) async throws -> Any? { nil }
+    func reload() {}
+    func focus() { focused += 1 }
+    func close() { delegate?.windowDidClose() }
+    var testInfo: PageTestRunner.WindowInfo {
+        PageTestRunner.WindowInfo(
+            label: "", title: title, url: "", width: 0, height: 0, minWidth: 0, minHeight: 0,
+            titlebarTransparent: false, titleVisible: true, fullSizeContent: false, opaque: true, isKey: isKey, isFront: isFront
+        )
+    }
+}

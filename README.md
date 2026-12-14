@@ -73,7 +73,8 @@ The menu bar always has the app menu, Edit (so ⌘C/⌘V work in the web view) a
 
 ## Status
 
-Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
+Early prototype, **macOS only** (macOS 15+, Swift 6.2+). The platform-independent core builds and passes
+its tests on Linux; Linux and Windows hosts are next.
 
 - [x] Typed commands (`Codable` in/out, async, errors as `{ code, message }`)
 - [x] Events in both directions, streams (`AsyncSequence` → `for await`) with cancellation
@@ -89,6 +90,7 @@ Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 - [x] Swift→Wasm frontend example (ElementaryUI / JavaScriptKit), page-tested in CI
 - [x] Shared types between host and Wasm (example)
 - [x] Typed Swift client in the Wasm frontend (`WingsClient`: `try await Wings.invoke(…)`, events as `AsyncStream`)
+- [x] Host behind a `Platform` protocol; bridge messages over the webview's message handler or `fetch("wings://ipc/")`
 - [ ] Linux host (WebKitGTK), Windows host (WebView2)
 - [ ] Plugins (dialogs, file system, tray), notarization
 
@@ -97,7 +99,8 @@ Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 | Path | What |
 |---|---|
 | `Sources/Wings/Bridge` | Platform-independent core: `CommandRegistry`, `Dispatcher`, `EventHub`, `StreamTable`, `BinaryIPC`, wire format, `wings-bridge.js` |
-| `Sources/Wings/Host` | Hosts: `AssetResolver` (shared), `WingsApp+macOS` (AppKit + WKWebView) |
+| `Sources/Wings/Host` | Platform-independent app: `WingsApp`, `WingsWindow`, `AppScheme`, `WindowOptions`, the `Platform` protocol |
+| `Sources/Wings/Platforms` | Platform hosts: `macOS` (AppKit + WKWebView) |
 | `Sources/WingsDemo` | Demo app with a plain HTML frontend |
 
 ## Start a project

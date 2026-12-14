@@ -10,7 +10,8 @@ beforeEach(() => clearMocks());
 test("has the same API as the real bridge", () => {
   // Run the real wings-bridge.js in a sandbox and compare its keys.
   const source = readFileSync(new URL("../../Sources/Wings/Bridge/wings-bridge.js", import.meta.url), "utf8")
-    .replace("__WINGS_INVOKE_KEY__", '""');
+    .replace("__WINGS_INVOKE_KEY__", '""')
+    .replace("__WINGS_TRANSPORT__", '"fetch"');
   const sandbox = { window: {}, FinalizationRegistry, JSON, Promise, TypeError };
   vm.runInNewContext(source, sandbox);
   mockInvoke({});

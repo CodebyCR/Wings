@@ -2,11 +2,13 @@
 //  BinaryIPC.swift
 //  Wings
 //
-//  Binary commands: large payloads (images, files) travel as raw bytes over
-//  `fetch("wings://ipc/<command>")` instead of JSON/Base64 through the message handler.
-//  `wings.invokeBinary(name, body, args)` in the page; `commands.registerBinary` in Swift.
+//  The page talks to Swift only through `fetch("wings://ipc/…")`, on every platform:
+//  - `POST wings://ipc/` carries bridge messages (invoke, emit, streams) as JSON text, answered
+//    with the JSON reply. A "simple" CORS request (text/plain, key in the body), so no preflight.
+//  - `POST wings://ipc/<command>` carries binary commands: raw bytes instead of JSON/Base64.
+//    `wings.invokeBinary(name, body, args)` in the page; `commands.registerBinary` in Swift.
 //
-//  This file turns an HTTP-like request into a response (CORS, origin, key, routing), so the host
+//  This file turns an HTTP-like request into a response (CORS, origin, key, routing), so a host
 //  only copies bytes in and out of its scheme handler and the rules are tested without a window.
 //
 
@@ -59,11 +61,41 @@ public enum BinaryIPC {
     /// Set on error responses so the page can tell a Wings error from an empty/odd success.
     public static let errorHeader = "X-Wings-Error"
 
-    /// Handles one request: answers CORS preflights, checks origin and key, runs the command.
-    /// Errors come back as JSON `{ code, message }` with a 4xx/5xx status.
-    public static func respond(
-        to request: IPCRequest, registry: CommandRegistry, allowedOrigins: Set<Origin>, invokeKey: String
-    ) async -> IPCResponse {
+    /// Whether `request` is a bridge message (`POST wings://ipc/`) rather than a binary command.
+    public static func isBridgeMessage(_ request: IPCRequest) -> Bool {
+        request.url.host()?.lowercased() == host && request.url.path(percentEncoded: false).allSatisfy { $0 == "/" }
+    }
+
+    /// Handles a bridge message or a binary command (see the file header).
+    public static func respond(to request: IPCRequest, dispatcher: Dispatcher) async -> IPCResponse {
+        guard isBridgeMessage(request) else {
+            return await respond(
+                to: request, registry: dispatcher.registry, allowedOrigins: dispatcher.allowedOrigins, invokeKey: dispatcher.invokeKey
+            )
+        }
+        let (cors, refusal) = gate(request, allowedOrigins: dispatcher.allowedOrigins)
+        if let refusal { return refusal }
+        // The key travels in the body: a custom header would make every call a preflighted request.
+        guard let invoke = bridgeRequest(request) else {
+            return failure(400, CommandError(code: "malformed_message", message: "Not a Wings bridge message."), cors: cors)
+        }
+        let reply = await dispatcher.dispatch(invoke)
+        var headers = cors
+        headers["Content-Type"] = "application/json"
+        headers["Cache-Control"] = "no-store"
+        return IPCResponse(status: 200, headers: headers, body: Data(reply.utf8))
+    }
+
+    /// The `InvokeRequest` inside a bridge message, with the origin from the `Origin` header. A
+    /// fetch doesn't say which frame sent it: only the main frame's bridge script holds the key.
+    static func bridgeRequest(_ request: IPCRequest) -> InvokeRequest? {
+        guard let body = try? JSONSerialization.jsonObject(with: request.body) else { return nil }
+        return InvokeRequest(body: body, origin: request.header("Origin").flatMap(URL.init(string:)), isMainFrame: true)
+    }
+
+    /// CORS headers for an allowed origin, or the response that ends the request: refused origin,
+    /// preflight answer, wrong method.
+    private static func gate(_ request: IPCRequest, allowedOrigins: Set<Origin>) -> (cors: [String: String], refusal: IPCResponse?) {
         // The page lives on another origin (wings://app or the dev server), so this is a CORS request.
         let origin = request.header("Origin").flatMap(URL.init(string:)).flatMap(Origin.init)
         var cors: [String: String] = ["Vary": "Origin"]
@@ -74,24 +106,36 @@ public enum BinaryIPC {
             cors["Access-Control-Expose-Headers"] = "Content-Type, \(errorHeader)"
             cors["Access-Control-Max-Age"] = "600"
         }
-
-        func failure(_ status: Int, _ error: CommandError) -> IPCResponse {
-            var headers = cors
-            headers["Content-Type"] = "application/json"
-            headers[errorHeader] = error.code
-            let body = (try? JSONEncoder().encode(error)) ?? Data()
-            return IPCResponse(status: status, headers: headers, body: body)
-        }
-
         guard let origin, allowedOrigins.contains(origin) else {
             let shown = request.header("Origin") ?? "unknown"
-            return failure(403, CommandError(code: "forbidden_origin", message: "Commands can't be invoked from '\(shown)'."))
+            return (cors, failure(403, CommandError(code: "forbidden_origin", message: "Commands can't be invoked from '\(shown)'."), cors: cors))
         }
         if request.method == "OPTIONS" {
-            return IPCResponse(status: 204, headers: cors, body: Data())
+            return (cors, IPCResponse(status: 204, headers: cors, body: Data()))
         }
         guard request.method == "POST" else {
-            return failure(405, CommandError(code: "method_not_allowed", message: "Use POST for wings://ipc."))
+            return (cors, failure(405, CommandError(code: "method_not_allowed", message: "Use POST for wings://ipc."), cors: cors))
+        }
+        return (cors, nil)
+    }
+
+    private static func failure(_ status: Int, _ error: CommandError, cors: [String: String]) -> IPCResponse {
+        var headers = cors
+        headers["Content-Type"] = "application/json"
+        headers[errorHeader] = error.code
+        let body = (try? JSONEncoder().encode(error)) ?? Data()
+        return IPCResponse(status: status, headers: headers, body: body)
+    }
+
+    /// Handles one binary command: answers CORS preflights, checks origin and key, runs the command.
+    /// Errors come back as JSON `{ code, message }` with a 4xx/5xx status.
+    public static func respond(
+        to request: IPCRequest, registry: CommandRegistry, allowedOrigins: Set<Origin>, invokeKey: String
+    ) async -> IPCResponse {
+        let (cors, refusal) = gate(request, allowedOrigins: allowedOrigins)
+        if let refusal { return refusal }
+        func failure(_ status: Int, _ error: CommandError) -> IPCResponse {
+            Self.failure(status, error, cors: cors)
         }
         guard let key = request.header(keyHeader), constantTimeEquals(key, invokeKey) else {
             return failure(403, CommandError(code: "invalid_invoke_key", message: "The invoke key is missing or wrong."))
