@@ -66,7 +66,8 @@ WINGS_PAGE_REPORT=report.json WINGS_PAGE_TIMEOUT=30 …      # JSON-Bericht, Sek
   (`WebKitWebDriver` bzw. `msedgedriver`).
 
 ## Ebene 4 – Benchmarks
-Erste Messung (IPC-Durchsatz binär vs. JSON/Base64) in [`BENCHMARKS.md`](BENCHMARKS.md), Spec in
+Gegen Tauri: `Scripts/run-benchmarks.sh` (Tauris drei Szenarien nachgebaut in `Benchmarks/`, hyperfine wie Tauri,
+JSON in `Benchmarks/results/`). Erste Messung (IPC-Durchsatz binär vs. JSON/Base64) in [`BENCHMARKS.md`](BENCHMARKS.md), Spec in
 `Tests/PageBenchmarks` (nicht in der Standard-Suite, Release-Build). Tests dürfen Werte zurückgeben; sie
 erscheinen im Bericht als `result`. Geplant (nach M2, #25):
 Szenarien wie bei Tauri: `helloworld`, `cpu_intensive`, `files_transfer`. Messen: Startzeit bis

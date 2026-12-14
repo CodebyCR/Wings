@@ -53,7 +53,8 @@ JSON/Base64 (docs/BENCHMARKS.md).
 - Vorlage: ElementaryUI-Frontend, das in den Frontend-Ordner gebaut wird
 - Geteilte Typen: ein Target, das für Host und Wasm kompiliert (Codable-Modelle)
 - Typisierter Swift-Client im Frontend (`try await Wings.invoke(Greet(name:))`)
-- Benchmarks (#25): Start, Größe, Speicher, IPC-Durchsatz
+- Benchmarks (#25): Start, Größe, Speicher, IPC-Durchsatz – **erledigt:** gegen lokal gebautes Tauri gleich
+  schnell bis 7 % schneller, 1/5 der Binärgröße, ~20 % weniger RSS (docs/BENCHMARKS.md)
 - Messen: Bundle-Größe, Startzeit, Build-Zeit – Entscheidung, ob der Weg trägt (#10)
 
 **Ergebnis #10 (2026-12-14, Zahlen in docs/BENCHMARKS.md): Swift→Wasm trägt – mit Einschränkungen.**
