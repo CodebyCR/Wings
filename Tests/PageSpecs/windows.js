@@ -33,9 +33,11 @@ test("opens a second window with its options", async () => {
   expect("url", second.url, "wings://app/second.html");
   expect("min width", second.minWidth, 320);
   expect("min height", second.minHeight, 220);
-  expect("transparent title bar", second.titlebarTransparent, true);
-  expect("content under the title bar", second.fullSizeContent, true);
-  expect("title visible", second.titleVisible, true);
+  if (host.platform === "macos") { // GTK has no transparent title bar; it shows the standard one
+    expect("transparent title bar", second.titlebarTransparent, true);
+    expect("content under the title bar", second.fullSizeContent, true);
+    expect("title visible", second.titleVisible, true);
+  }
   // Its page runs with the bridge.
   await eventually(async () => (await inSecond('return document.readyState === "complete" && typeof wings === "object" ? "ok" : null')) === "ok", { timeout: 5000 });
   // The same label again brings the window to the front instead of opening another.
@@ -92,8 +94,10 @@ test("transparent and hidden title bar windows", async () => {
   await open({ label: "glass", path: "/second.html", title: "Glass", transparent: true, titleBar: "hidden" });
   const glass = await eventually(async () => (await host.windows()).find((w) => w.label === "glass"));
   expect("not opaque", glass.opaque, false);
-  expect("title hidden", glass.titleVisible, false);
-  expect("transparent bar", glass.titlebarTransparent, true);
+  if (host.platform === "macos") {
+    expect("title hidden", glass.titleVisible, false);
+    expect("transparent bar", glass.titlebarTransparent, true);
+  }
   await wings.invoke("closeWindow", { label: "glass", message: "" });
 });
 

@@ -1,15 +1,16 @@
 name: Linux
 
-# The platform-independent core (bridge, dispatcher, app and window logic on a fake platform, CLI)
-# builds and passes its tests on Linux. Same image as the local check with Apple `container`:
-#   container run --rm -v "$PWD":/src -w /src docker.io/library/swift:6.4.3-noble swift test --scratch-path /tmp/b
-# Linux minutes are cheap (×1), but only changes to Swift code run it.
+# The Linux host (GTK 4 + WebKitGTK 6.0): unit tests and the page specs in the real webview under Xvfb.
+# Same packages as Scripts/linux/Dockerfile, which the local check uses with Apple `container`:
+#   Scripts/linux/run.sh swift test
+#   Scripts/linux/run.sh Scripts/linux/page-tests.sh
+# Linux minutes are cheap (×1), but only changes to Swift code or page specs run it.
 on:
   push:
     branches: [main]
-    paths: ["Package.swift", "Package.resolved", "Sources/**", "Tests/**", ".github/workflows/linux.yml"]
+    paths: ["Package.swift", "Package.resolved", "Sources/**", "Tests/**", "Scripts/linux/**", ".github/workflows/linux.yml"]
   pull_request:
-    paths: ["Package.swift", "Package.resolved", "Sources/**", "Tests/**", ".github/workflows/linux.yml"]
+    paths: ["Package.swift", "Package.resolved", "Sources/**", "Tests/**", "Scripts/linux/**", ".github/workflows/linux.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -18,12 +19,20 @@ concurrency:
 
 jobs:
   linux:
-    name: Linux – build and unit tests
+    name: Linux – build, unit and page tests
     runs-on: ubuntu-latest
     container: swift:6.4.3-noble
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+
+      # Keep in sync with Scripts/linux/Dockerfile.
+      - name: WebKitGTK and a virtual display
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            libwebkitgtk-6.0-dev xvfb xauth dbus-x11 fonts-dejavu-core
+          pkg-config --modversion webkitgtk-6.0 gtk4
 
       - name: Cache .build
         uses: actions/cache@v4
@@ -37,3 +46,18 @@ jobs:
 
       - name: Unit tests
         run: swift test --skip-build
+
+      # Tests/PageSpecs in WebKitGTK under Xvfb, one fresh app per spec.
+      - name: Page tests
+        env:
+          GTK_A11Y: none
+          WINGS_PAGE_REPORT: page-test-report-linux.json
+          WINGS_PAGE_TIMEOUT: "60"
+        run: Scripts/linux/page-tests.sh
+
+      - name: Upload page test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: page-test-report-linux
+          path: page-test-report-linux.json

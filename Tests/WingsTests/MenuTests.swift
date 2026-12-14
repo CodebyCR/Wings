@@ -27,6 +27,14 @@ struct MenuTests {
         #expect(menu.items.count == 2)
     }
 
+    @Test func mapsToGTK() {
+        #expect(KeyShortcut("cmd+shift+n")?.gtkAccelerator == "<Shift><Control>n")
+        #expect(KeyShortcut("cmd+,")?.gtkAccelerator == "<Control>comma")
+        #expect(KeyShortcut("opt+f5")?.gtkAccelerator == "<Alt>F5")
+        #expect(KeyShortcut("ctrl+space")?.gtkAccelerator == "<Control>space")
+        #expect(KeyShortcut("cmd+shift+h")?.modifierText == "shift+cmd+")
+    }
+
     #if os(macOS)
     @Test func mapsToAppKit() throws {
         let shortcut = try #require(KeyShortcut("cmd+opt+f2"))

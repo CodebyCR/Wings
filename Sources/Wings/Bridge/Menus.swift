@@ -42,6 +42,23 @@ public struct KeyShortcut: Sendable, Equatable, CustomStringConvertible {
     public var description: String {
         (control ? "⌃" : "") + (option ? "⌥" : "") + (shift ? "⇧" : "") + (command ? "⌘" : "") + key.uppercased()
     }
+
+    /// Modifiers as `host.menus()` reports them: "ctrl+opt+shift+cmd+" (in this order, present ones only).
+    public var modifierText: String {
+        (control ? "ctrl+" : "") + (option ? "opt+" : "") + (shift ? "shift+" : "") + (command ? "cmd+" : "")
+    }
+
+    /// GTK accelerator (`gtk_application_set_accels_for_action`). On Linux ⌘ means Control, the
+    /// platform's primary modifier: `"cmd+shift+n"` → `"<Shift><Control>n"`.
+    public var gtkAccelerator: String {
+        let named: [String: String] = [
+            "space": "space", "tab": "Tab", "return": "Return", "escape": "Escape", "delete": "Delete",
+            ",": "comma", ".": "period", "+": "plus", "-": "minus", "/": "slash", "=": "equal", ";": "semicolon",
+            "'": "apostrophe", "[": "bracketleft", "]": "bracketright", "\\": "backslash", "`": "grave",
+        ]
+        let keyName = named[key] ?? (key.hasPrefix("f") && key.count > 1 ? key.uppercased() : key)
+        return (shift ? "<Shift>" : "") + (option ? "<Alt>" : "") + (command || control ? "<Control>" : "") + keyName
+    }
 }
 
 /// One entry of a menu.

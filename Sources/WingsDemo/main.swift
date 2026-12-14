@@ -120,7 +120,7 @@ MainActor.assumeIsolated {
 
     // Binary commands: raw bytes over wings://ipc (`wings.invokeBinary(name, blob, args)`).
     app.commands.registerBinary("echoBytes") { (body: BinaryPayload) in body }
-    registerAppleFrameworkCommands(on: app) // sha256, grayscale
+    registerImageCommands(on: app) // sha256, grayscale
 
     // The same echo through the JSON bridge with Base64, to compare (Tests/PageBenchmarks).
     app.commands.register("echoBase64") { (payload: Base64Payload) in payload }

@@ -314,6 +314,10 @@ private final class OpenedURLs: @unchecked Sendable {
 @MainActor private func makeCurrentPlatform() -> any Platform { MacPlatform() }
 /// WKScriptMessage with reply: about 2× faster than fetch and knows the sending frame (docs/BENCHMARKS.md).
 private let platformDefaultTransport = BridgeTransport.message
+#elseif os(Linux)
+@MainActor private func makeCurrentPlatform() -> any Platform { LinuxPlatform() }
+/// WebKitGTK's message handler doesn't tell which frame or origin sent a message (board card 81).
+private let platformDefaultTransport = BridgeTransport.fetch
 #else
 @MainActor private func makeCurrentPlatform() -> any Platform { UnsupportedPlatform() }
 private let platformDefaultTransport = BridgeTransport.fetch

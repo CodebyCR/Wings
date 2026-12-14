@@ -93,7 +93,8 @@ JSON/Base64 (docs/BENCHMARKS.md).
 - Host-Protokoll aus dem macOS-Host herausziehen → **erledigt (#16)**: `Platform`/`PlatformWindow`, neutraler
   `WingsApp`/`WingsWindow`/`AppScheme`, Transport austauschbar (`.message` auf macOS, `.fetch` für Linux/Windows –
   „fetch überall“ verworfen: auf macOS 2,3× langsamer, siehe docs/BENCHMARKS.md); Kern baut und testet unter Linux (CI)
-- Linux-Host mit WebKitGTK (inkl. CI im Container)
+- Linux-Host mit WebKitGTK (inkl. CI im Container) → **erledigt (#17)**: GTK 4 + WebKitGTK 6.0, Transport fetch,
+  Menüs (GMenu), alle 43 Seiten-Specs grün unter Xvfb (lokal Apple `container`, CI `linux.yml`)
 - Windows-Host mit WebView2
 
 ### M5 – Plugins & Release
