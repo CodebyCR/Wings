@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #24** (#22, #1, #23 erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #5** (#22, #1, #23, #24 erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -38,7 +38,9 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 |---|---|---|
 | `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `NavigationPolicy` + `ContentSecurityPolicy`, `BridgeMessage` (Wire-Format), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
 | `Sources/Wings/Host` | `AssetResolver` (geteilt), `WingsApp+macOS` (AppKit + WKWebView) | je Plattform ein Host |
-| `Sources/WingsDemo` | Demo-App, Frontend in `Frontend/` | Selbsttest über `WINGS_SELFTEST=1` |
+| `Sources/Wings/Testing` | `PageTestRunner` + `page-test-harness.js` (Seiten-Testläufer) | nur Foundation |
+| `Sources/WingsDemo` | Demo-App, Frontend in `Frontend/` | |
+| `Tests/PageSpecs` | JS-Specs für die echte Webview (gegen WingsDemo) | Helfer siehe docs/TESTING.md |
 
 Ablauf eines Aufrufs: `wings.invoke(name, args)` → `webkit.messageHandlers.wings.postMessage`
 (`WKScriptMessageHandlerWithReply`) → Host baut `InvokeRequest` (Herkunft des Frames, Hauptframe, Invoke-Key)
@@ -69,7 +71,8 @@ Assets: Schema `wings://app/<pfad>` → `AssetResolver` (Pfad-Traversal blockier
 swift build
 swift test
 swift run WingsDemo                                  # Fenster öffnen
-WINGS_SELFTEST=1 swift run WingsDemo; echo $?        # Brücke Ende-zu-Ende prüfen, 0 = ok
+WINGS_SELFTEST=1 swift run WingsDemo; echo $?        # Seiten-Tests (Tests/PageSpecs), 0 = ok
+WINGS_PAGE_TESTS=Tests/PageSpecs/csp.js swift run WingsDemo   # einzelne Spec
 ```
 
 Toolchain zum Zeitpunkt des Prototyps: Swift 6.4.2, macOS 27, `swift-tools-version: 6.2`.
@@ -78,12 +81,14 @@ Noch kein Swift SDK für Wasm installiert (Aufgabe in M2).
 ## Fallstricke
 
 - Aus einem Hintergrundprozess gestartet, holt macOS das Fenster nicht nach vorn (Stage Manager zeigt nur
-  ein Vorschaubild; `screencapture -l` liefert dann ~87×107 px). Zum Prüfen den Selbsttest verwenden.
+  ein Vorschaubild; `screencapture -l` liefert dann ~87×107 px). Zum Prüfen die Seiten-Tests verwenden.
 - In `main.swift` werden globale Konstanten der Reihe nach initialisiert: eine weiter unten deklarierte
-  Konstante ist beim Zugriff von oben noch leer (der Selbsttest lief so mit leerem Skript). Daher `static let`.
-- `window.open` ohne Nutzergeste blockiert WebKit, bevor ein Delegate gefragt wird; im Selbsttest daher ein
+  Konstante ist beim Zugriff von oben noch leer (ein Test-Skript lief so leer). Daher `static let`.
+- `window.open` ohne Nutzergeste blockiert WebKit, bevor ein Delegate gefragt wird; in Specs daher ein
   Link mit `target="_blank"`. `file://`-Navigation aus `wings://` verwirft WebKit ebenfalls selbst.
 - Mehrere `location`-Zuweisungen direkt hintereinander: nur die letzte erreicht den Navigation-Delegate.
+- Eine Spec, die auf ein nie erfüllbares Promise wartet, hängt nicht: WebKit verwirft den
+  `callAsyncJavaScript`-Aufruf nach ~3 s („no longer reachable“), der Läufer meldet das als Spec-Fehler.
 - Payloads gehen als JSON-String über die Brücke (`arguments` ist ein String), damit Swift exakt das
   dekodiert, was `JSON.stringify` erzeugt hat, statt WebKits Objekt-Bridging.
 

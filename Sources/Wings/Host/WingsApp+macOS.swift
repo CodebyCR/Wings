@@ -65,7 +65,16 @@ public final class WingsApp: NSObject {
     }
 
     /// Shows the window and runs the app until the window closes.
+    ///
+    /// Page tests are built in: with `WINGS_PAGE_TESTS` set this process runs the specs (each in a
+    /// fresh copy of the app) and exits; see `PageTestRunner`.
     public func run() -> Never {
+        if let specs = PageTestRunner.requestedSpecs() {
+            PageTestRunner.runAndExit(specs: specs)
+        }
+        if let spec = ProcessInfo.processInfo.environment[PageTestRunner.specVariable] {
+            prepareForPageSpec(at: URL(fileURLWithPath: spec))
+        }
         let application = NSApplication.shared
         application.setActivationPolicy(.regular)
         delegate.onLaunch = { [unowned self] in self.openWindow() }
@@ -89,6 +98,45 @@ public final class WingsApp: NSObject {
     public func emit<Payload: Encodable>(_ event: String, _ payload: Payload) {
         guard let webView, let script = try? BridgeMessage.eventScript(event, payload: payload) else { return }
         webView.evaluateJavaScript(script)
+    }
+
+    // MARK: Page tests
+
+    /// Child side of `PageTestRunner`: runs one spec in the page once it has loaded, prints the
+    /// result line and exits. External links are recorded instead of opening a browser.
+    private func prepareForPageSpec(at file: URL) {
+        let source: String
+        do {
+            source = try String(contentsOf: file, encoding: .utf8)
+        } catch {
+            print(PageTestRunner.errorLine("can't read \(file.path): \(error)"))
+            exit(1)
+        }
+
+        let opened = OpenedURLs()
+        openExternally = { opened.append($0.absoluteString) }
+        commands.register(PageTestRunner.openedExternallyCommand) { opened.all }
+
+        var started = false
+        onLoad = { app in
+            guard !started else { return }
+            started = true
+            Task { @MainActor in
+                do {
+                    let result = try await app.evaluate(PageTestRunner.pageScript(spec: source))
+                    print(PageTestRunner.resultLine(json: result as? String ?? "[]"))
+                } catch {
+                    var message = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? "\(error)"
+                    // WebKit drops the call when the spec awaits a promise nothing can settle.
+                    if message.contains("no longer reachable") {
+                        message = "the spec never finished: it awaits a promise that can never settle"
+                    }
+                    print(PageTestRunner.errorLine(message))
+                }
+                fflush(stdout)
+                exit(0)
+            }
+        }
     }
 
     // MARK: Window
@@ -140,6 +188,15 @@ public final class WingsApp: NSObject {
 }
 
 // MARK: - AppKit plumbing
+
+/// URLs handed to `openExternally` during a page spec.
+private final class OpenedURLs: @unchecked Sendable {
+    private let lock = NSLock()
+    private var urls: [String] = []
+
+    func append(_ url: String) { lock.withLock { urls.append(url) } }
+    var all: [String] { lock.withLock { urls } }
+}
 
 @MainActor
 private final class AppDelegate: NSObject, NSApplicationDelegate {

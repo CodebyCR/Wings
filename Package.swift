@@ -11,7 +11,7 @@ let package = Package(
     targets: [
         .target(
             name: "Wings",
-            resources: [.copy("Bridge/wings-bridge.js")]
+            resources: [.copy("Bridge/wings-bridge.js"), .copy("Testing/page-test-harness.js")]
         ),
         .executableTarget(
             name: "WingsDemo",

@@ -46,6 +46,6 @@ Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 
 ```sh
 swift run WingsDemo                     # opens the demo window
-WINGS_SELFTEST=1 swift run WingsDemo    # drives the bridge from page JS, prints results, exits
+WINGS_SELFTEST=1 swift run WingsDemo    # page tests: runs Tests/PageSpecs/*.js in the real webview, exit 0 = ok
 swift test
 ```

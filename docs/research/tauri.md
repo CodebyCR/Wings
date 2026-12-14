@@ -96,7 +96,7 @@ Getrennte Workflows: `test-core` (Matrix Windows/Linux/macOS testen, iOS/Android
 | Property-Tests (quickcheck) | Zufällige Strings (inkl. U+2028/2029, `</script>`, Quotes, Emojis) → `eventScript` in **JavaScriptCore (`JSContext`)** ausführen und Rundreise prüfen | M1 #1/#3 |
 | Lebenszyklus-Tests | Streams/Listener beim Schließen aufräumen, IDs pro Fenster | M1 #3, M3 (Fenster) |
 | ACL-Snapshots | Capabilities als Fixtures (JSON) + Snapshot der aufgelösten Rechte | sobald Capabilities existieren |
-| E2E mit `tauri(fn)` + `eventually` | Eingebauter **Seiten-Testläufer** (Ausbau von `WINGS_SELFTEST`): Spec-Dateien laufen in der echten Webview über `callAsyncJavaScript`, Ergebnis als JSON, frische App pro Spec. Auf macOS ohne WebDriver; Linux/Windows später zusätzlich WebDriver | M1 #5 (CI), M4 |
+| E2E mit `tauri(fn)` + `eventually` | Eingebauter **Seiten-Testläufer** (`PageTestRunner`, umgesetzt in #24): Spec-Dateien laufen in der echten Webview über `callAsyncJavaScript`, Ergebnis als JSON, frische App pro Spec. Auf macOS ohne WebDriver; Linux/Windows später zusätzlich WebDriver | M1 #5 (CI), M4 |
 | `mockIPC` & Co. | `wings-mocks.js`: `mockInvoke`, `mockEvents`, `clearMocks` für Frontend-Tests ohne Host | M3 |
 | Benchmarks | Gleiche drei Szenarien; Startzeit, Binärgröße, RSS-Speicher (`/usr/bin/time -l`), IPC-Durchsatz; Vergleich mit Tauri | nach M2 |
 | CI-Aufteilung | Workflows `test` (macOS, später Linux), `lint` (swift-format), `selftest`, `bench` | M1 #5 |
