@@ -11,7 +11,9 @@ Plattformunabhängiger Kern ohne Fenster:
 - `Dispatcher` mit `InvokeRequest` inkl. Herkunft, Hauptframe und Invoke-Key (`DispatcherTests`) –
   Tabellen-Tests für erlaubte/abgelehnte Herkünfte (nach Tauris `windows_custom_protocol_rejects_spoofed_domain`),
   Subframes, fehlende/falsche Schlüssel, Prüfung vor der Command-Suche.
-- Geplant (M1): Navigation-Scope (#1), Eventnamen-Regel (#3).
+- `NavigationPolicy` (`NavigationPolicyTests`, nach Tauris `created_window_navigation_is_scoped`) und
+  die Direktiven der Standard-CSP.
+- Geplant (M1): Eventnamen-Regel (#3).
 
 ## Ebene 2 – Property-Tests
 Zufällige Eingaben statt Einzelfälle, wo Escaping Sicherheit bedeutet:
@@ -23,7 +25,9 @@ Zufällige Eingaben statt Einzelfälle, wo Escaping Sicherheit bedeutet:
 macOS bietet keinen WebDriver für WKWebView. Deshalb läuft der Test **in** der App:
 - Heute: `WINGS_SELFTEST=1 swift run WingsDemo` – führt JavaScript in der Seite aus
   (`WingsApp.evaluate`, intern `callAsyncJavaScript`), gibt `SELFTEST OK {json}` aus, Exit-Code 0/1.
-  Prüft u. a., dass direkte `postMessage`-Aufrufe ohne/mit falschem Invoke-Key abgelehnt werden.
+  Prüft u. a.: direkte `postMessage`-Aufrufe ohne/mit falschem Invoke-Key, Aufrufe aus einem iframe
+  (`forbidden_frame`), fremde iframes bleiben leer, Navigation nach außen landet bei `openExternally`
+  (im Test aufgezeichnet statt Browser), CSP blockiert `eval` und Inline-Skripte.
 - Ausbau (M1 #5): Spec-Dateien (`Tests/PageSpecs/*.js`), je Spec eine frische App-Instanz,
   Helfer `eventually()` für asynchrone Effekte, JSON-Bericht, Zeitlimit pro Spec. Läuft in CI.
 - Später (M4): auf Linux/Windows dieselben Specs zusätzlich über WebDriver
