@@ -68,6 +68,9 @@ public actor StreamTable {
 
     public var openCount: Int { cursors.count }
 
+    /// Whether a `next` for stream `id` is currently waiting for its element (for tests).
+    func isWaiting(_ id: Int) -> Bool { running[id] != nil }
+
     func open(_ cursor: any StreamCursor) throws(CommandError) -> Int {
         guard cursors.count < limit else {
             throw CommandError(code: "too_many_streams", message: "More than \(limit) streams are open; close some with break or return().")

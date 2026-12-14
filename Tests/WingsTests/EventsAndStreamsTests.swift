@@ -192,17 +192,20 @@ struct StreamTests {
     }
 
     @Test func concurrentNextIsRefusedNotRaced() async throws {
+        // The sequence yields only when the test says so, so the first next() is guaranteed to wait.
+        // (An earlier version relied on a 10 ms sleep and failed on slow CI runners.)
+        let (stream, continuation) = AsyncStream<Int>.makeStream()
         let table = StreamTable()
-        let id = try await table.open(SequenceCursor(numbers([1, 2], delay: .milliseconds(50)), name: "slow"))
-        _ = try await table.next(id) // first element is immediate; the next one waits 50 ms
+        let id = try await table.open(SequenceCursor(stream, name: "manual"))
         async let first = table.next(id)
-        try await Task.sleep(for: .milliseconds(10))
+        while await !table.isWaiting(id) { await Task.yield() }
         do {
             _ = try await table.next(id)
             Issue.record("second concurrent next should be refused")
         } catch {
             #expect(error.code == "stream_busy")
         }
+        continuation.yield(2)
         #expect(try decode(await first) == 2)
     }
 
