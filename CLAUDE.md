@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #26 (wings-mocks.js) oder #13 (CLI)** (M1, M2, #43, #11, #12 erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #13 (CLI wings: new, dev, build)** (M1, M2, #43, #11, #12, #26 erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -47,6 +47,7 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | `Tools/demo-dev-server` | Vite für das Demo-Frontend (Dev-Modus), `node_modules` ignoriert | Cache in `node_modules/.vite` |
 | `Examples/WasmProbe` | Kleinstes Paket für Swift → Wasm (Codable, async), eigenes `Package.swift` | `Scripts/wasm-check.sh` |
 | `Examples/ElementaryCounter` | `Shared` (gemeinsame Typen), `Frontend` (ElementaryUI → Wasm, volles SDK), `Host` (Wings-App, lädt `Web/` oder `WebJS/`), `PageSpecs`, `PageBenchmarks` | `Web/app/` wird erzeugt, nicht eingecheckt |
+| `JavaScript/` | `wings-mocks.js` (+ `.d.ts`): Frontends ohne Host testen; Node-Tests (`npm test`, happy-dom) | läuft in CI |
 | `Benchmarks/` | Tauris Bench-Szenarien als Wings-Apps + `bench_ipc`; Ergebnisse in `Benchmarks/results/` | eigenes Paket, `.data/` ignoriert |
 | `Scripts` | `check-types.sh`, `dev-elementary-example.sh`, `run-benchmarks.sh`, `wasm-check.sh`, `run-wasi.mjs` (WASI-Laufzeit von Node), `wasm-sdk.env`, `build-elementary-example.sh`, `test-wings-client.sh`, `measure-frontends.sh` | |
 | `Tests/PageSpecs` | JS-Specs für die echte Webview (gegen WingsDemo) | Helfer siehe docs/TESTING.md |
@@ -169,6 +170,12 @@ CounterStats` sich nicht selbst verdeckt. Codable/register/Client nur außerhalb
 swift-syntax `600..<605` (wie ElementaryUI/JavaScriptKit); Host-Builds nutzen SwiftPMs vorgebaute swift-syntax
 (kalt 3 s), Wasm-Cross-Builds kompilieren es (wie für ElementaryUI ohnehin).
 
+**Frontend-Tests ohne Host (#26):** `JavaScript/wings-mocks.js` setzt ein falsches `wings` mit derselben API wie
+`wings-bridge.js` (Paritätstest führt die echte Brücke in `vm` aus): `mockInvoke(map | fn)` (+ `calls`),
+`mockEvents(hostListeners)` (+ `emitted`), `emitFromHost`, `openMockStreams`, `clearMocks`. Argumente/Ergebnisse
+laufen durch JSON wie in echt. Typisiert über `mockInvoke<WingsCommands>` (Typtests in `Tools/typecheck`).
+Die JS-Variante des Beispiels ist so in Node getestet (`JavaScript/test/counter-frontend.test.mjs`).
+
 **TypeScript-Typen (#12):** `swift run wings-typegen <shared-quellen> --output wings.d.ts` liest `@WingsAPI`-
 Protokolle (→ `WingsCommands`: Name → args/result), `WingsEvent`-Typen (→ `WingsEvents`, Name aus `static let
 name`) und die erreichbaren Structs/Enums (CodingKeys, Raw-Value-Enums, Optionals → `?: T | null`, Date → number,
@@ -235,6 +242,9 @@ Größen (ohne Debug-Infos): reine Standardbibliothek 5,7 MB, `FoundationEssenti
   und hat ein neues JSON-Schema (`results[].measurements[].time_wall_clock.value`, `memory_peak_resident`).
 - SwiftPM kopiert Ressourcen ins Bundle; eine laufende App sieht Änderungen im Quellordner nicht → Dev-Modus
   `WINGS_DEV_FRONTEND`. Für Wasm-Debug-Builds (`-c debug`) ist der Build *langsamer* als Release (41 s vs. 2 s).
+- Node 22: `node --test <ordner>` geht nicht, Glob angeben (`'test/*.test.mjs'`).
+- TypeScript: Interfaces (wie die erzeugten `WingsCommands`) erfüllen keine `Record<string, …>`-Bedingung
+  (fehlende Indexsignatur) – Bedingungen über die eigenen Schlüssel formulieren (`{ [K in keyof C]: … }`).
 - Payloads gehen als JSON-String über die Brücke (`arguments` ist ein String), damit Swift exakt das
   dekodiert, was `JSON.stringify` erzeugt hat, statt WebKits Objekt-Bridging.
 

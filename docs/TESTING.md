@@ -103,9 +103,11 @@ der echten JS-Engine, Rundreise über `JSValueDecoder`) als Wasm unter Node aus.
 `TypedAPITests`. Ende-zu-Ende: Specs des ElementaryCounter-Beispiels (Fehlercode, Reihenfolge, typisierte
 Rückgabe, Host-Event per `Wings.events`).
 
-## Frontend-Tests (M3)
-`wings-mocks.js` nach Tauris `mockIPC`: `mockInvoke(handler)`, `mockEvents()`, `clearMocks()` –
-damit lassen sich Frontends im Browser oder in Node testen, ohne Host.
+## Frontend-Tests ohne Host (M3, #26)
+`JavaScript/wings-mocks.js` nach Tauris `mockIPC`: `mockInvoke(handler)`, `mockEvents()`, `emitFromHost()`,
+`clearMocks()`. Tests (`cd JavaScript && npm test`, in CI): Verhalten der Mocks inkl. Parität mit der echten
+`wings-bridge.js` (in `vm` ausgeführt), und die JS-Variante des ElementaryCounter in happy-dom gegen einen
+gemockten Host – dieselben Abläufe wie die Seiten-Specs. Typen: `Tools/typecheck/mocks.type-test.ts`.
 
 ## Konventionen
 - Swift Testing (`@Suite`, `@Test`, `#expect`, `#require`), parametrisierte Tests für Tabellen.
