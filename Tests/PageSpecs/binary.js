@@ -35,6 +35,9 @@ test("hashes in Swift", async () => {
   expect("sha256(abc)", hex(digest), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
 });
 
+// The demo has no image library on Windows yet (board card).
+const noImages = host.platform === "windows" && "no image library in the demo on Windows yet";
+
 test("processes an image and returns its content type", async () => {
   const canvas = Object.assign(document.createElement("canvas"), { width: 800, height: 400 });
   const context = canvas.getContext("2d");
@@ -53,12 +56,12 @@ test("processes an image and returns its content type", async () => {
     return c.getImageData(0, 0, 1, 1).data;
   })();
   assert(pixel[0] === pixel[1] && pixel[1] === pixel[2], `not gray: ${Array.from(pixel)}`);
-});
+}, { skip: noImages });
 
 test("reports errors with codes", async () => {
   expect("unknown", (await rejects(wings.invokeBinary("nope", "x"))).code, "unknown_command");
   expect("bad args", (await rejects(wings.invokeBinary("grayscale", "x", { maxSize: "big" }))).code, "invalid_arguments");
-  expect("command error", (await rejects(wings.invokeBinary("grayscale", "not an image"))).code, "not_an_image");
+  if (!noImages) expect("command error", (await rejects(wings.invokeBinary("grayscale", "not an image"))).code, "not_an_image");
   // JSON commands and binary commands are separate.
   expect("json command", (await rejects(wings.invokeBinary("greet", "x"))).code, "unknown_command");
   const wrongBody = await rejects(wings.invokeBinary("echoBytes", { not: "bytes" }));

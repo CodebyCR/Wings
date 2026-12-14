@@ -107,6 +107,8 @@ struct WingsWinWindow {
     ComPtr<ICoreWebView2> webview;
     std::wstring bridge_script;
     std::wstring pending_url;
+    /// Last URL asked for: WebView2 reports about:blank until the navigation commits.
+    std::wstring requested_url;
     bool developer_tools = true;
     bool transparent = false;
     int min_width = 0, min_height = 0;
@@ -535,6 +537,7 @@ WingsWinWindow *wings_win_window_new(const WingsWinWindowOptions *options, Wings
 
 void wings_win_window_navigate(WingsWinWindow *window, const char *url) {
     std::wstring wide = widen(url);
+    window->requested_url = wide;
     if (window->webview) window->webview->Navigate(wide.c_str());
     else window->pending_url = wide;
 }
@@ -562,10 +565,12 @@ char *wings_win_window_title(WingsWinWindow *window) {
 }
 
 char *wings_win_window_url(WingsWinWindow *window) {
-    if (!window->webview) return duplicate(narrow(window->pending_url.c_str()));
+    if (!window->webview) return duplicate(narrow(window->requested_url.c_str()));
     LPWSTR source = nullptr;
     window->webview->get_Source(&source);
-    return duplicate(take(source));
+    std::string url = take(source);
+    if ((url.empty() || url == "about:blank") && !window->requested_url.empty()) url = narrow(window->requested_url.c_str());
+    return duplicate(url);
 }
 
 int wings_win_window_is_active(WingsWinWindow *window) {
