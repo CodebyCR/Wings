@@ -69,6 +69,7 @@ Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 - [x] Web Inspector toggle, dev mode (Vite, hot reload), page tests in the real webview, CI
 - [x] `@WingsAPI` macro: one protocol → command types, host registration, typed Swift client
 - [x] Generated TypeScript types (`wings-typegen` → `wings.d.ts`, checked with `tsc`)
+- [x] CLI `wings`: `new` (JS template), `dev`, `types`, `build` – Swift template next
 - [ ] Capabilities: per-window allowlist of commands
 - [x] Swift SDK for WebAssembly pinned (`.swift-version`), checked in CI
 - [x] Swift→Wasm frontend example (ElementaryUI / JavaScriptKit), page-tested in CI
@@ -84,6 +85,20 @@ Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 | `Sources/Wings/Bridge` | Platform-independent core: `CommandRegistry`, `Dispatcher`, `EventHub`, `StreamTable`, `BinaryIPC`, wire format, `wings-bridge.js` |
 | `Sources/Wings/Host` | Hosts: `AssetResolver` (shared), `WingsApp+macOS` (AppKit + WKWebView) |
 | `Sources/WingsDemo` | Demo app with a plain HTML frontend |
+
+## Start a project
+
+```sh
+swift run wings new NoteTaker            # in a checkout of this repo; or build the `wings` product once
+cd NoteTaker
+wings dev                                # live reload: frontend reloads, Swift rebuilds + restarts
+wings types                              # wings.d.ts from the shared module
+wings build                              # release build (first one ~2 min: compiles swift-syntax)
+```
+
+`wings new` creates a host app, a shared module with an `@WingsAPI` protocol, a JS frontend type-checked
+against the generated `wings.d.ts`, page specs and frontend tests with `wings-mocks.js`. Wings comes from
+GitHub, or from a local checkout with `--wings-path <folder>`.
 
 ## Run
 

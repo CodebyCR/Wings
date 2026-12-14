@@ -1,0 +1,67 @@
+// wings – command line for Wings apps (#13).
+//
+//   wings new <Name> [--template js] [--wings-path <checkout>] [--in <folder>]
+//   wings dev        run with live reload (in a project folder)
+//   wings types      regenerate wings.d.ts from the shared module
+//   wings build      release build
+
+import Foundation
+import WingsCLI
+
+let usage = """
+    usage: wings <command>
+
+      new <Name> [--template js] [--wings-path <checkout>] [--in <folder>]
+                    create a project (Wings from GitHub, or from a local checkout)
+      dev           run the app with live reload (frontend: reload; Swift: rebuild + restart)
+      types         regenerate wings.d.ts from the shared module
+      build         release build of the app
+
+    """
+
+func option(_ name: String, in arguments: inout [String]) -> String? {
+    guard let index = arguments.firstIndex(of: name), index + 1 < arguments.count else { return nil }
+    let value = arguments[index + 1]
+    arguments.removeSubrange(index...index + 1)
+    return value
+}
+
+setvbuf(stdout, nil, _IOLBF, 0) // keep our lines in order with the app's output (wings dev)
+
+var arguments = Array(CommandLine.arguments.dropFirst())
+let command = arguments.isEmpty ? "help" : arguments.removeFirst()
+let here = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+
+do {
+    switch command {
+    case "new":
+        let template = option("--template", in: &arguments) ?? "js"
+        let wingsPath = option("--wings-path", in: &arguments)
+        let parent = option("--in", in: &arguments).map { URL(fileURLWithPath: $0, relativeTo: here) } ?? here
+        guard let name = arguments.first else { throw CLIError("wings new needs a project name.\n\n\(usage)") }
+        let wings: WingsDependency = wingsPath.map {
+            .path(URL(fileURLWithPath: $0, relativeTo: here).standardizedFileURL.path)
+        } ?? .github
+        let root = try NewProject.create(name: name, template: template, wings: wings, in: parent.standardizedFileURL)
+        print("""
+            created \(root.path)
+
+              cd \(root.lastPathComponent)
+              wings dev
+
+            """)
+    case "dev":
+        try Commands.dev(root: here, config: try ProjectConfig.load(from: here))
+    case "types":
+        try Commands.types(root: here, config: try ProjectConfig.load(from: here))
+    case "build":
+        try Commands.build(root: here, config: try ProjectConfig.load(from: here))
+    case "help", "--help", "-h":
+        print(usage)
+    default:
+        throw CLIError("Unknown command '\(command)'.\n\n\(usage)")
+    }
+} catch {
+    FileHandle.standardError.write(Data("wings: \(error)\n".utf8))
+    exit(1)
+}

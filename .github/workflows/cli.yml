@@ -1,0 +1,48 @@
+name: CLI
+
+# End-to-end test of the `wings` CLI: a fresh project from the template is built, page-tested in the
+# real webview, type-checked and tested without the host. Runs only when the CLI or what it ships
+# changes (macOS minutes count ×10); the release build is skipped (cold: compiles swift-syntax).
+on:
+  pull_request:
+    paths:
+      - "Sources/WingsCLI/**"
+      - "Sources/WingsCommandLine/**"
+      - "Sources/WingsTypeGen/**"
+      - "Sources/Wings/Testing/**"
+      - "JavaScript/wings-mocks.*"
+      - "Scripts/test-cli.sh"
+      - ".github/workflows/cli.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: cli-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cli:
+    name: wings new → build → test
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # Skipped under `act`: it would switch the host's Xcode with sudo xcode-select.
+      - name: Select the newest Xcode
+        if: ${{ !env.ACT }}
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Cache .build
+        if: ${{ !env.ACT }}
+        uses: actions/cache@v4
+        with:
+          path: .build
+          key: spm-cli-${{ runner.os }}-${{ hashFiles('Package.swift') }}-${{ hashFiles('Sources/**') }}
+          restore-keys: spm-cli-${{ runner.os }}-${{ hashFiles('Package.swift') }}-
+
+      - name: wings new, build, page specs, tsc, frontend tests
+        env:
+          WINGS_CLI_SKIP_RELEASE: "1"
+        run: Scripts/test-cli.sh
