@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: M2, #6** (M1 komplett erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #7** (M1 komplett, #6 erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -41,6 +41,8 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | `Sources/Wings/Testing` | `PageTestRunner` + `page-test-harness.js` (Seiten-Testläufer) | nur Foundation |
 | `Sources/WingsDemo` | Demo-App, Frontend in `Frontend/` | |
 | `Tools/demo-dev-server` | Vite für das Demo-Frontend (Dev-Modus), `node_modules` ignoriert | Cache in `node_modules/.vite` |
+| `Examples/WasmProbe` | Kleinstes Paket für Swift → Wasm (Codable, async), eigenes `Package.swift` | `Scripts/wasm-check.sh` |
+| `Scripts` | `wasm-check.sh`, `run-wasi.mjs` (WASI-Laufzeit von Node), `wasm-sdk.env` | |
 | `Tests/PageSpecs` | JS-Specs für die echte Webview (gegen WingsDemo) | Helfer siehe docs/TESTING.md |
 
 Ablauf eines Aufrufs: `wings.invoke(name, args)` → `webkit.messageHandlers.wings.postMessage`
@@ -114,7 +116,20 @@ Schritte, die den Host verändern würden (z. B. `setup-xcode` mit `sudo xcode-s
 `if: ${{ !env.ACT }}`; lokal gilt das aktive Xcode.
 
 Toolchain zum Zeitpunkt des Prototyps: Swift 6.4.2, macOS 27, `swift-tools-version: 6.2`.
-Noch kein Swift SDK für Wasm installiert (Aufgabe in M2).
+
+**Zwei Toolchains:** Die Host-App baut mit dem `swift` im PATH (Xcode, lokal 6.4.2, CI 6.3.3). Alles für
+WebAssembly baut mit der swift.org-Toolchain aus `.swift-version` (6.4.3) über swiftly, weil das Wasm-SDK
+exakt zum Compiler passen muss. `~/.swiftly/bin` steht bewusst **nicht** im PATH des Users;
+`swiftly run swift …` wählt die Version aus `.swift-version`. SDK-Adresse und Prüfsumme:
+`Scripts/wasm-sdk.env` (beim Versionswechsel zusammen mit `.swift-version` ändern).
+
+```sh
+Scripts/wasm-check.sh            # baut Examples/WasmProbe nach Wasm und führt es unter Node-WASI aus
+Scripts/wasm-check.sh --install  # vorher Toolchain + SDK installieren (CI-Job `wasm`)
+```
+
+Größen (ohne Debug-Infos): reine Standardbibliothek 5,7 MB, `FoundationEssentials` 12 MB (3,5 MB gzip),
+`Foundation` 51 MB (18 MB gzip, ICU-Daten), Embedded Swift 44 KB. **Frontends nie mit `import Foundation`.**
 
 ## Fallstricke
 
