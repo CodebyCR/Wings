@@ -69,7 +69,7 @@ Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 - [x] Web Inspector toggle, dev mode (Vite, hot reload), page tests in the real webview, CI
 - [x] `@WingsAPI` macro: one protocol → command types, host registration, typed Swift client
 - [x] Generated TypeScript types (`wings-typegen` → `wings.d.ts`, checked with `tsc`)
-- [x] CLI `wings`: `new` (JS template), `dev`, `types`, `build` – Swift template next
+- [x] CLI `wings`: `new` (JS or Swift template), `dev`, `types`, `build`
 - [ ] Capabilities: per-window allowlist of commands
 - [x] Swift SDK for WebAssembly pinned (`.swift-version`), checked in CI
 - [x] Swift→Wasm frontend example (ElementaryUI / JavaScriptKit), page-tested in CI
@@ -99,6 +99,11 @@ wings build                              # release build (first one ~2 min: comp
 `wings new` creates a host app, a shared module with an `@WingsAPI` protocol, a JS frontend type-checked
 against the generated `wings.d.ts`, page specs and frontend tests with `wings-mocks.js`. Wings comes from
 GitHub, or from a local checkout with `--wings-path <folder>`.
+
+`wings new NoteTaker --template swift` makes the frontend Swift too (ElementaryUI → WebAssembly, typed calls
+through `WingsClient`); `wings dev` and `wings build` build it. It needs [swiftly](https://www.swift.org/swiftly/),
+Swift 6.4.3 and the Swift SDK for WebAssembly – `wings dev` tells you what is missing. The first build takes a
+few minutes, later changes show up in ~4 s.
 
 ## Run
 

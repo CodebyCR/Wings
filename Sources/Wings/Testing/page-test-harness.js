@@ -38,7 +38,8 @@ const rejects = async (promise) => {
 };
 
 /**
- * Retries `fn` until it returns something other than `false`/`undefined` without throwing,
+ * Retries `fn` until it returns something other than `false`/`undefined`/`null` without throwing
+ * (null counts as "not there yet", so `eventually(() => document.getElementById("x"))` waits),
  * for effects that happen asynchronously (events, navigation, DOM updates).
  */
 const eventually = async (fn, { timeout = 2000, interval = 25 } = {}) => {
@@ -47,7 +48,7 @@ const eventually = async (fn, { timeout = 2000, interval = 25 } = {}) => {
   for (;;) {
     try {
       const value = await fn();
-      if (value !== false && value !== undefined) return value;
+      if (value !== false && value !== undefined && value !== null) return value;
       last = new Error("condition not met");
     } catch (error) {
       last = error;

@@ -107,8 +107,9 @@ Rückgabe, Host-Event per `Wings.events`).
 `WingsCLITests` (Namen, Vorlage ohne offene Platzhalter, GitHub-/Pfad-Abhängigkeit, Mocks-Kopie = Original,
 `wings.json`, `types` schreibt nur bei Änderungen) und `Scripts/test-cli.sh` (Workflow `cli.yml`): frisches
 Projekt aus der Vorlage → Build → Seiten-Specs in der Webview → `tsc` über `app.js` → Node-Tests ohne Host →
-`wings types` aktuell → `wings build` (in CI übersprungen). Der Seiten-Testläufer wartet seit #13 auf
-`document.readyState === "complete"`.
+`wings types` aktuell → `wings build` (in CI übersprungen). Swift-Vorlage lokal: `Scripts/test-cli.sh --swift`
+(braucht swiftly + Wasm-SDK, kalt ≈5 min). Der Seiten-Testläufer wartet seit #13 auf
+`document.readyState === "complete"`, und `eventually()` wertet `null` als „noch nicht da“.
 
 ## Frontend-Tests ohne Host (M3, #26)
 `JavaScript/wings-mocks.js` nach Tauris `mockIPC`: `mockInvoke(handler)`, `mockEvents()`, `emitFromHost()`,

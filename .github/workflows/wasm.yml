@@ -67,7 +67,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: WingsClient/.build
-          key: wingsclient-${{ runner.os }}-${{ hashFiles('.swift-version', 'WingsClient/Package.swift') }}-${{ hashFiles('WingsClient/Sources/**', 'WingsClient/Tests/**', 'Sources/WingsShared/**') }}
+          key: wingsclient-${{ runner.os }}-${{ hashFiles('.swift-version', 'WingsClient/Package.swift') }}-${{ hashFiles('Sources/WingsClient/**', 'WingsClient/Tests/**', 'Sources/WingsShared/**') }}
           restore-keys: wingsclient-${{ runner.os }}-${{ hashFiles('.swift-version', 'WingsClient/Package.swift') }}-
 
       - name: WingsClient tests (WebAssembly under Node)

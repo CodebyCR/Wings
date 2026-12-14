@@ -10,7 +10,7 @@ let package = Package(
         .package(url: "https://github.com/swiftwasm/JavaScriptKit", from: "0.65.0"),
         .package(url: "https://github.com/elementary-swift/elementary-ui", from: "0.10.0"),
         .package(name: "CounterShared", path: "../Shared"),
-        .package(name: "WingsClient", path: "../../../WingsClient"),
+        .package(name: "Wings", path: "../../.."),
     ],
     targets: [
         .executableTarget(
@@ -18,7 +18,7 @@ let package = Package(
             dependencies: [
                 .product(name: "ElementaryUI", package: "elementary-ui"),
                 .product(name: "CounterShared", package: "CounterShared"),
-                .product(name: "WingsClient", package: "WingsClient"),
+                .product(name: "WingsClient", package: "Wings"),
             ]
         )
     ]

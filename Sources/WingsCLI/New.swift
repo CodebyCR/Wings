@@ -15,23 +15,30 @@ public enum NewProject {
     }
 
     /// Files of a new project, path → contents, placeholders filled in.
+    public static let templates = ["js", "swift"]
+
     public static func files(name: String, template: String, wings: WingsDependency) throws -> [String: String] {
         try validate(name)
-        guard template == "js" else {
-            throw CLIError("Unknown template '\(template)'. Available: js (the Swift/ElementaryUI template follows in #13).")
+        let chosen: [String: String]
+        switch template {
+        case "js": chosen = Templates.javaScript
+        case "swift": chosen = Templates.swift
+        default: throw CLIError("Unknown template '\(template)'. Available: \(templates.joined(separator: ", ")).")
         }
         let replacements = [
             "{{Name}}": name,
             "{{WingsPackage}}": wings.packageLine,
             "{{WingsPackageName}}": wings.packageName,
+            "{{SwiftVersion}}": WasmFrontend.swiftVersion,
         ]
         func fill(_ text: String) -> String {
             replacements.reduce(text) { $0.replacingOccurrences(of: $1.key, with: $1.value) }
         }
         var files: [String: String] = [:]
-        for (path, contents) in Templates.javaScript {
+        for (path, contents) in Templates.common.merging(chosen, uniquingKeysWith: { _, specific in specific }) {
             files[fill(path)] = fill(contents)
         }
+        guard template == "js" else { return files }
         // The mocks for frontend tests, as shipped with this CLI.
         for resource in ["wings-mocks.js", "wings-mocks.d.ts"] {
             guard let url = Bundle.module.url(forResource: resource, withExtension: nil) else {
@@ -42,8 +49,16 @@ public enum NewProject {
         return files
     }
 
-    public static func config(name: String) -> ProjectConfig {
-        ProjectConfig(
+    public static func config(name: String, template: String = "js") -> ProjectConfig {
+        if template == "swift" {
+            return ProjectConfig(
+                app: name,
+                shared: "Sources/\(name)Shared",
+                frontend: .init(kind: "swift", path: "Sources/\(name)/Web", package: "Frontend", product: "\(name)Frontend"),
+                types: nil
+            )
+        }
+        return ProjectConfig(
             app: name,
             shared: "Sources/\(name)Shared",
             frontend: .init(kind: "js", path: "Sources/\(name)/Frontend"),
@@ -64,7 +79,7 @@ public enum NewProject {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try contents.write(to: url, atomically: true, encoding: .utf8)
         }
-        let config = config(name: name)
+        let config = config(name: name, template: template)
         try config.write(to: root)
         try Commands.types(root: root, config: config, quiet: true)
         return root

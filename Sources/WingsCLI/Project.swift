@@ -13,6 +13,16 @@ public struct ProjectConfig: Codable, Equatable, Sendable {
         public var kind: String
         /// Folder the host serves (relative to the project root).
         public var path: String
+        /// Swift frontends: the package that is built to WebAssembly, and its executable product.
+        public var package: String?
+        public var product: String?
+
+        public init(kind: String, path: String, package: String? = nil, product: String? = nil) {
+            self.kind = kind
+            self.path = path
+            self.package = package
+            self.product = product
+        }
     }
 
     /// Executable target of the host app.
@@ -20,8 +30,8 @@ public struct ProjectConfig: Codable, Equatable, Sendable {
     /// Shared module with the @WingsAPI protocols and event types (relative path to its sources).
     public var shared: String
     public var frontend: Frontend
-    /// Where `wings types` writes wings.d.ts.
-    public var types: String
+    /// Where `wings types` writes wings.d.ts (JavaScript frontends; Swift frontends use the shared module).
+    public var types: String?
 
     public static let fileName = "wings.json"
 

@@ -4,6 +4,9 @@
 # its frontend against the generated wings.d.ts, runs its frontend tests without the host (Node) and
 # makes a release build (skipped with WINGS_CLI_SKIP_RELEASE=1: a cold release build compiles
 # swift-syntax, ~2 min on an M4, much longer on CI runners).
+#
+#   Scripts/test-cli.sh           # JavaScript template (also in CI, workflow cli.yml)
+#   Scripts/test-cli.sh --swift   # Swift template: needs swiftly + the Wasm SDK; cold ~5 min, local only
 set -eu
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
@@ -15,6 +18,19 @@ trap 'rm -rf "$TMP"' EXIT
 step "build the CLI"
 swift build -q --product wings
 WINGS="$(swift build --show-bin-path)/wings"
+
+if [ "${1:-}" = "--swift" ]; then
+  "$WINGS" new CliSwift --template swift --wings-path "$ROOT" --in "$TMP" >/dev/null
+  cd "$TMP/CliSwift"
+  step "wings build (Wasm frontend + host, release)"
+  "$WINGS" build | tail -2
+  step "page specs (real webview)"
+  swift build -q
+  WINGS_SELFTEST=1 WINGS_PAGE_TIMEOUT=60 swift run -q CliSwift
+  step done
+  echo "CLI (Swift template) OK"
+  exit 0
+fi
 
 "$WINGS" new CliCheck --wings-path "$ROOT" --in "$TMP" >/dev/null
 cd "$TMP/CliCheck"
