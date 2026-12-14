@@ -2,6 +2,12 @@
 // COM stays here; Swift answers callbacks. WebView2Loader.dll is loaded at runtime (next to the exe),
 // so nothing is linked against the SDK. Headers: Scripts/windows/fetch-webview2.ps1 → vendor/.
 #ifdef _WIN32
+#ifndef UNICODE
+#define UNICODE
+#endif
+#ifndef _UNICODE
+#define _UNICODE
+#endif
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif

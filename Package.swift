@@ -79,6 +79,10 @@ let package = Package(
         // Scripts/windows/fetch-webview2.ps1 (vendor/, not checked in); WebView2Loader.dll is loaded at runtime.
         .target(
             name: "CWingsWebView2",
+            cxxSettings: [
+                // Swift's clang may be older than the one the installed MSVC STL expects (VS 2026 wants Clang 22).
+                .define("_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH", .when(platforms: [.windows])),
+            ],
             linkerSettings: [
                 .linkedLibrary("ole32", .when(platforms: [.windows])),
                 .linkedLibrary("user32", .when(platforms: [.windows])),

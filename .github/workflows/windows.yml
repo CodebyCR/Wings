@@ -17,7 +17,8 @@ concurrency:
 jobs:
   windows:
     name: Windows – build, unit and page tests
-    runs-on: windows-latest
+    # Visual Studio 2022, as swift.org's Windows install expects (windows-latest has VS 2026, whose STL wants Clang 22).
+    runs-on: windows-2022
     timeout-minutes: 45
     steps:
       # Specs and fixtures compare text: keep LF line endings.
