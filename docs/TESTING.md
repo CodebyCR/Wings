@@ -74,8 +74,11 @@ großer Payloads (JSON vs. `wings://ipc/`). Ergebnisse als JSON versionieren, Ve
 
 ## Wasm-Toolchain (M2)
 `Scripts/wasm-check.sh` baut `Examples/WasmProbe` mit dem Swift SDK für WebAssembly und führt es unter der
-WASI-Laufzeit von Node aus (`Scripts/run-wasi.mjs`): Codable-Rundreise, async, Unicode. CI-Job `wasm`
-installiert Toolchain (swiftly, `.swift-version`) und SDK (`Scripts/wasm-sdk.env`), mit Cache.
+WASI-Laufzeit von Node aus (`Scripts/run-wasi.mjs`): Codable-Rundreise, async, Unicode. Workflow `wasm.yml`
+installiert Toolchain (swiftly, `.swift-version`) und SDK (`Scripts/wasm-sdk.env`), mit Cache. Nur von Hand
+(Input `example`) baut er zusätzlich das ElementaryUI-Beispiel und führt `Examples/ElementaryCounter/PageSpecs`
+in der echten Webview aus (Swift-Frontend lädt von `wings://app`, Klicks ändern Swift-State, Brücke und CSP
+aktiv). Lokal: `Scripts/build-elementary-example.sh`, dann im Host `WINGS_PAGE_TESTS=../PageSpecs swift run`.
 
 ## Frontend-Tests (M3)
 `wings-mocks.js` nach Tauris `mockIPC`: `mockInvoke(handler)`, `mockEvents()`, `clearMocks()` –

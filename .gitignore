@@ -4,3 +4,4 @@
 .DS_Store
 Package.resolved
 node_modules/
+!Examples/ElementaryCounter/Frontend/Package.resolved
