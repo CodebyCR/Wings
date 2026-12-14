@@ -72,6 +72,11 @@ Szenarien wie bei Tauri: `helloworld`, `cpu_intensive`, `files_transfer`. Messen
 `didFinish`, Binärgröße, maximaler RSS (`/usr/bin/time -l`), IPC-Rundreisen pro Sekunde, Durchsatz
 großer Payloads (JSON vs. `wings://ipc/`). Ergebnisse als JSON versionieren, Vergleich mit Tauri.
 
+## Wasm-Toolchain (M2)
+`Scripts/wasm-check.sh` baut `Examples/WasmProbe` mit dem Swift SDK für WebAssembly und führt es unter der
+WASI-Laufzeit von Node aus (`Scripts/run-wasi.mjs`): Codable-Rundreise, async, Unicode. CI-Job `wasm`
+installiert Toolchain (swiftly, `.swift-version`) und SDK (`Scripts/wasm-sdk.env`), mit Cache.
+
 ## Frontend-Tests (M3)
 `wings-mocks.js` nach Tauris `mockIPC`: `mockInvoke(handler)`, `mockEvents()`, `clearMocks()` –
 damit lassen sich Frontends im Browser oder in Node testen, ohne Host.

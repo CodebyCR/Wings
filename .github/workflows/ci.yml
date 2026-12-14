@@ -60,3 +60,32 @@ jobs:
           name: page-test-report
           path: page-test-report.json
           if-no-files-found: ignore
+
+  wasm:
+    name: Wasm – Swift SDK for WebAssembly
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # Toolchain (from .swift-version) and SDK are big downloads; keep them between runs.
+      # Skipped under `act`: there the steps run on the host, which has its own swiftly setup.
+      - name: Cache swift.org toolchain and Wasm SDK
+        if: ${{ !env.ACT }}
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.swiftly
+            ~/Library/Developer/Toolchains
+            ~/Library/org.swift.swiftpm/swift-sdks
+          key: swift-wasm-${{ runner.os }}-${{ hashFiles('.swift-version', 'Scripts/wasm-sdk.env') }}
+
+      - name: Install swiftly
+        if: ${{ !env.ACT }}
+        run: |
+          command -v swiftly || brew install swiftly
+          swiftly init --assume-yes --skip-install --quiet-shell-followup || true
+          echo "$HOME/.swiftly/bin" >> "$GITHUB_PATH"
+
+      - name: Build and run the Wasm probe
+        run: Scripts/wasm-check.sh --install

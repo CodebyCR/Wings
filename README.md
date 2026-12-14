@@ -46,6 +46,7 @@ Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 - [x] Web Inspector toggle, dev mode (Vite, hot reload), page tests in the real webview, CI
 - [ ] `@Command` macro instead of closures, generated TypeScript types
 - [ ] Capabilities: per-window allowlist of commands
+- [x] Swift SDK for WebAssembly pinned (`.swift-version`), checked in CI
 - [ ] Swift→Wasm frontend template (ElementaryUI / JavaScriptKit)
 - [ ] Linux host (WebKitGTK), Windows host (WebView2)
 - [ ] Plugins (dialogs, file system, tray), app bundling
@@ -65,6 +66,18 @@ swift run WingsDemo                     # opens the demo window
 WINGS_SELFTEST=1 swift run WingsDemo    # page tests: runs Tests/PageSpecs/*.js in the real webview, exit 0 = ok
 swift test
 ```
+
+### Swift → WebAssembly (toolchain check)
+
+The frontend-in-Swift path needs the swift.org toolchain pinned in `.swift-version` and the matching
+Swift SDK for WebAssembly (Xcode's Swift can't use it). With [swiftly](https://www.swift.org/swiftly/):
+
+```sh
+Scripts/wasm-check.sh --install   # swiftly install + swift sdk install (URL/checksum in Scripts/wasm-sdk.env)
+Scripts/wasm-check.sh             # builds Examples/WasmProbe for wasm32 and runs it under Node's WASI
+```
+
+Import `FoundationEssentials`, not `Foundation`, in Wasm code: a hello world is 12 MB instead of 51 MB.
 
 ### Dev mode (hot reload)
 
