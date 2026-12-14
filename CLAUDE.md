@@ -101,8 +101,10 @@ WINGS_PAGE_TESTS=Tests/PageSpecs/csp.js swift run WingsDemo   # einzelne Spec
 WINGS_DEV_URL=http://localhost:5173 swift run WingsDemo      # Dev-Modus; mit WINGS_SELFTEST=1 Seiten-Tests dort
 ```
 
-CI (`.github/workflows/ci.yml`, bei PRs und Pushes auf `main`): ein macOS-Job mit Build, `swift test` und den
-Seiten-Tests (`WINGS_SELFTEST=1`); der JSON-Bericht liegt als Artefakt `page-test-report` am Lauf. Der Runner
+CI spart Minuten (macOS zählt ×10 im privaten Repo):
+- `.github/workflows/ci.yml` – bei PRs und Pushes auf `main`, **außer** reinen Doku-Änderungen (`**.md`, `docs/`)
+  und Änderungen nur am ElementaryUI-Beispiel. Ein macOS-Job mit Build, `swift test` und den
+  Seiten-Tests (`WINGS_SELFTEST=1`); der JSON-Bericht liegt als Artefakt `page-test-report` am Lauf. Der Runner
 (`macos-26`, neuestes stabiles Xcode) hat ältere Versionen als lokal – Stand 2026-12-14: Xcode 26.6, Swift 6.3.3,
 macOS 26.7 – und prüft damit die Untergrenzen mit. Seiten-Tests laufen dort ohne Weiteres (Runner hat eine
 GUI-Sitzung). Ein Push auf einen Feature-Branch allein startet keinen Lauf, erst der PR.
@@ -126,8 +128,13 @@ exakt zum Compiler passen muss. `~/.swiftly/bin` steht bewusst **nicht** im PATH
 
 ```sh
 Scripts/wasm-check.sh            # baut Examples/WasmProbe nach Wasm und führt es unter Node-WASI aus
-Scripts/wasm-check.sh --install  # vorher Toolchain + SDK installieren (CI-Job `wasm`)
+Scripts/wasm-check.sh --install  # vorher Toolchain + SDK installieren (Workflow `wasm.yml`)
 ```
+
+`.github/workflows/wasm.yml` läuft automatisch nur, wenn sich Wasm-Relevantes ändert (`.swift-version`,
+`Scripts/wasm-*`, Probe), und prüft dann nur die Probe. Das ElementaryUI-Beispiel (kalter Build auf dem
+Runner >15 min) **nur von Hand**: Actions → Wasm → Run workflow → `example`, oder lokal
+`act workflow_dispatch -W .github/workflows/wasm.yml --input example=true -P macos-26=-self-hosted`.
 
 Swift-Frontend (#7): `Scripts/build-elementary-example.sh` baut `Examples/ElementaryCounter/Frontend` mit
 JavaScriptKits PackageToJS (`swift package --swift-sdk …_wasm-embedded --allow-writing-to-directory <out> js
