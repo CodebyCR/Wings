@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #5** (#22, #1, #23, #24 erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #2** (#22, #1, #23, #24, #5 erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -74,6 +74,21 @@ swift run WingsDemo                                  # Fenster öffnen
 WINGS_SELFTEST=1 swift run WingsDemo; echo $?        # Seiten-Tests (Tests/PageSpecs), 0 = ok
 WINGS_PAGE_TESTS=Tests/PageSpecs/csp.js swift run WingsDemo   # einzelne Spec
 ```
+
+CI (`.github/workflows/ci.yml`, bei PRs und Pushes auf `main`): ein macOS-Job mit Build, `swift test` und den
+Seiten-Tests (`WINGS_SELFTEST=1`); der JSON-Bericht liegt als Artefakt `page-test-report` am Lauf. Der Runner
+(`macos-26`, neuestes stabiles Xcode) hat ältere Versionen als lokal – Stand 2026-12-14: Xcode 26.6, Swift 6.3.3,
+macOS 26.7 – und prüft damit die Untergrenzen mit. Seiten-Tests laufen dort ohne Weiteres (Runner hat eine
+GUI-Sitzung). Ein Push auf einen Feature-Branch allein startet keinen Lauf, erst der PR.
+
+Lokal mit `act` (ohne Docker, Schritte laufen direkt auf dem Mac, ~35 s):
+
+```sh
+act pull_request -W .github/workflows/ci.yml -P macos-26=-self-hosted --artifact-server-path /tmp/act-artifacts
+```
+
+Schritte, die den Host verändern würden (z. B. `setup-xcode` mit `sudo xcode-select`), tragen
+`if: ${{ !env.ACT }}`; lokal gilt das aktive Xcode.
 
 Toolchain zum Zeitpunkt des Prototyps: Swift 6.4.2, macOS 27, `swift-tools-version: 6.2`.
 Noch kein Swift SDK für Wasm installiert (Aufgabe in M2).

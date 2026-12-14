@@ -1,5 +1,7 @@
 # Wings 🪽
 
+[![CI](https://github.com/CodebyCR/Wings/actions/workflows/ci.yml/badge.svg)](https://github.com/CodebyCR/Wings/actions/workflows/ci.yml)
+
 **Desktop apps with a web UI and a Swift core — the idea of [Tauri](https://tauri.app), in Swift.**
 
 Wings puts your HTML/CSS/JS (or Swift compiled to WebAssembly) into the **system webview**

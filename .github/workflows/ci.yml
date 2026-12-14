@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: macOS – build, unit and page tests
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # Package.swift needs swift-tools-version 6.2 (Xcode 26 or newer).
+      # Skipped under `act` on a Mac: it would switch the host's Xcode with sudo xcode-select.
+      - name: Select the newest Xcode
+        if: ${{ !env.ACT }}
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          sw_vers
+
+      - name: Cache .build
+        uses: actions/cache@v4
+        with:
+          path: .build
+          key: spm-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ hashFiles('Sources/**', 'Tests/**/*.swift') }}
+          restore-keys: spm-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved') }}-
+
+      - name: Build
+        run: swift build --build-tests
+
+      - name: Unit and property tests
+        run: swift test --skip-build
+
+      # Runs Tests/PageSpecs in the real WKWebView (no WebDriver on macOS), one fresh app per spec.
+      - name: Page tests
+        env:
+          WINGS_SELFTEST: "1"
+          WINGS_PAGE_REPORT: page-test-report.json
+          WINGS_PAGE_TIMEOUT: "60"
+        run: swift run WingsDemo
+
+      - name: Upload page test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: page-test-report
+          path: page-test-report.json
+          if-no-files-found: ignore
