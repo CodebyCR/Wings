@@ -20,6 +20,11 @@ Zufällige Eingaben statt Einzelfälle, wo Escaping Sicherheit bedeutet:
 - Payloads und Eventnamen → erzeugtes JavaScript in `JSContext` (JavaScriptCore) ausführen, Wert
   zurücklesen, Gleichheit prüfen. Pflicht-Zeichen: `"`, `\`, `'`, U+2028/U+2029, `</script>`, NUL, Emoji.
 - Kein Zusatz-Framework nötig: eigener Generator mit festem Seed (reproduzierbar), Seed im Fehlertext.
+- Umgesetzt in `EscapingPropertyTests` (je 500 Fälle, SplitMix64): `eventScript` (Name + strukturierte
+  Payload, String-Payload skalargenau), Antwortformat (`ok`/`error` per `JSON.parse`), Invoke-Key im
+  Bridge-Script (kommt unverändert in `postMessage` an, nicht über `window.wings` lesbar).
+- Anderer Seed: `WINGS_PROPERTY_SEED=123 swift test --filter Escaping`. Gegenprobe: ein absichtlich
+  unescapter Eventname fällt sofort mit Seed und Fallnummer auf.
 
 ## Ebene 3 – Seiten-Tests in der echten Webview
 macOS bietet keinen WebDriver für WKWebView. Deshalb läuft der Test **in** der App:
