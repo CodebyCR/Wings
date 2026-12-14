@@ -29,3 +29,16 @@ test("event names follow the same rule as in Swift", async () => {
     expect(`listen ${JSON.stringify(name)}`, threw, true);
   }
 });
+
+test("events arrive in the order they were sent", async () => {
+  // 200 emits without await; WingsDemo answers each "ping" with a "pong" carrying count + 1.
+  const seen = [];
+  const stop = wings.listen("pong", (pong) => seen.push(pong.count - 1));
+  const sends = [];
+  for (let i = 0; i < 200; i++) sends.push(wings.emit("ping", { message: "order", count: i }));
+  await Promise.all(sends);
+  await eventually(() => seen.length === 200, { timeout: 5000 });
+  stop();
+  const swapped = seen.filter((value, i) => i > 0 && value < seen[i - 1]).length;
+  expect("out of order", swapped, 0);
+});

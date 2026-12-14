@@ -303,6 +303,8 @@ private final class NavigationDelegate: NSObject, WKNavigationDelegate, WKUIDele
 @MainActor
 private final class ScriptHandler: NSObject, WKScriptMessageHandlerWithReply {
     let dispatcher: Dispatcher
+    /// Events are delivered in the order the page sent them; commands and streams run in parallel.
+    private let events = OrderedLane()
 
     init(dispatcher: Dispatcher) {
         self.dispatcher = dispatcher
@@ -321,8 +323,15 @@ private final class ScriptHandler: NSObject, WKScriptMessageHandlerWithReply {
             return
         }
         let dispatcher = dispatcher
-        Task {
-            replyHandler(await dispatcher.dispatch(request), nil)
+        if request.kind == .emit {
+            events.append {
+                let reply = await dispatcher.dispatch(request)
+                await replyHandler(reply, nil)
+            }
+        } else {
+            Task {
+                replyHandler(await dispatcher.dispatch(request), nil)
+            }
         }
     }
 

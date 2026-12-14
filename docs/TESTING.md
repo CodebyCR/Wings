@@ -51,7 +51,8 @@ WINGS_PAGE_REPORT=report.json WINGS_PAGE_TIMEOUT=30 …      # JSON-Bericht, Sek
   sich dort (Stand #2: 10 bestanden, 3 übersprungen).
 - **Specs heute:** `bridge.js` (Rundreisen, Fehlercodes, Events, API), `security.js` (Invoke-Key, iframes,
   Navigation), `csp.js` (`eval`, Inline-Skripte, Violation-Event), `events.js` (JS → Swift, Namensregel),
-  `binary.js` (alle Body-Arten, 32 MB, Bild verarbeiten, Fehlercodes, Schlüssel), `streams.js` (bis zum Ende, `break`/Exception schließen in Swift – geprüft mit `host.openStreams()`,
+  `binary.js` (alle Body-Arten, 32 MB, Bild verarbeiten, Fehlercodes, Schlüssel), Reihenfolge von 200 schnellen Events in `events.js`,
+  `streams.js` (bis zum Ende, `break`/Exception schließen in Swift – geprüft mit `host.openStreams()`,
   Fehler mittendrin und beim Start, parallel, `next()` ohne `await`).
 - Nicht automatisch testbar: Abbruch per `FinalizationRegistry` (GC lässt sich in der Seite nicht erzwingen)
   und per Neuladen (beendet den Spec-Kontext); die Swift-Seite (`cancelAll`) ist unit-getestet.
