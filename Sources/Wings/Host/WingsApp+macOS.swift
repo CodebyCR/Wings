@@ -17,19 +17,27 @@ public struct WindowOptions: Sendable {
     public var resizable: Bool
     /// Enables the Web Inspector (right click → Inspect Element).
     public var developerTools: Bool
+    /// Sent as `Content-Security-Policy` with every `wings://app` response; nil sends none.
+    public var contentSecurityPolicy: String?
 
-    public init(title: String, width: Double = 900, height: Double = 600, resizable: Bool = true, developerTools: Bool = true) {
+    public init(
+        title: String, width: Double = 900, height: Double = 600, resizable: Bool = true,
+        developerTools: Bool = true, contentSecurityPolicy: String? = ContentSecurityPolicy.default
+    ) {
         self.title = title
         self.width = width
         self.height = height
         self.resizable = resizable
         self.developerTools = developerTools
+        self.contentSecurityPolicy = contentSecurityPolicy
     }
 }
 
 @MainActor
 public final class WingsApp: NSObject {
     public static let scheme = "wings"
+    /// The only origin that may run commands and stay in the window.
+    public static let appOrigin = Origin(scheme: scheme, host: "app")
 
     public let commands = CommandRegistry()
     public let options: WindowOptions
@@ -44,6 +52,10 @@ public final class WingsApp: NSObject {
 
     /// Called on the main actor each time the page finished loading.
     public var onLoad: (@MainActor (WingsApp) -> Void)?
+
+    /// Receives web links the page navigates to (or opens in a new window) instead of the
+    /// webview. Defaults to the system's default browser / handler.
+    public var openExternally: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
 
     /// - Parameter frontend: Folder with `index.html` (and JS, CSS, Wasm …).
     public init(frontend: URL, options: WindowOptions) {
@@ -90,18 +102,24 @@ public final class WingsApp: NSObject {
         controller.addScriptMessageHandler(
             ScriptHandler(dispatcher: Dispatcher(
                 registry: commands,
-                allowedOrigins: [Origin(scheme: Self.scheme, host: "app")],
+                allowedOrigins: [Self.appOrigin],
                 invokeKey: invokeKey
             )),
             contentWorld: .page, name: "wings"
         )
         configuration.userContentController = controller
-        configuration.setURLSchemeHandler(SchemeHandler(assets: assets), forURLScheme: Self.scheme)
+        configuration.setURLSchemeHandler(
+            SchemeHandler(assets: assets, host: Self.appOrigin.host, contentSecurityPolicy: options.contentSecurityPolicy),
+            forURLScheme: Self.scheme
+        )
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.isInspectable = options.developerTools
+        navigation.policy = NavigationPolicy(allowedOrigins: [Self.appOrigin])
         navigation.onFinish = { [unowned self] in self.onLoad?(self) }
+        navigation.openExternally = { [unowned self] url in self.openExternally(url) }
         webView.navigationDelegate = navigation
+        webView.uiDelegate = navigation
         self.webView = webView
 
         var style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable]
@@ -136,12 +154,48 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+/// Applies `NavigationPolicy` to every navigation and to new windows (`target="_blank"`,
+/// `window.open`): Wings has one window per page, links to the web go to the browser.
 @MainActor
-private final class NavigationDelegate: NSObject, WKNavigationDelegate {
+private final class NavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
+    var policy = NavigationPolicy(allowedOrigins: [])
     var onFinish: (() -> Void)?
+    var openExternally: ((URL) -> Void)?
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         onFinish?()
+    }
+
+    func webView(
+        _ webView: WKWebView, decidePolicyFor action: WKNavigationAction
+    ) async -> WKNavigationActionPolicy {
+        guard let url = action.request.url else { return .cancel }
+        // No target frame means a new window; treat it like the main frame.
+        let isMainFrame = action.targetFrame?.isMainFrame ?? true
+        return apply(policy.decide(url, isMainFrame: isMainFrame), to: url)
+    }
+
+    func webView(
+        _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+        for action: WKNavigationAction, windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        // Our own pages in a new window aren't supported yet (M3 #15); only web links go anywhere.
+        if let url = action.request.url, policy.decide(url, isMainFrame: true) == .openExternally {
+            openExternally?(url)
+        }
+        return nil
+    }
+
+    private func apply(_ decision: NavigationDecision, to url: URL) -> WKNavigationActionPolicy {
+        switch decision {
+        case .allow:
+            return .allow
+        case .openExternally:
+            openExternally?(url)
+            return .cancel
+        case .cancel:
+            return .cancel
+        }
     }
 }
 
@@ -183,28 +237,39 @@ private final class ScriptHandler: NSObject, WKScriptMessageHandlerWithReply {
     }
 }
 
-/// Serves `wings://app/<path>` from the frontend folder.
+/// Serves `wings://app/<path>` from the frontend folder, with the app's CSP.
+/// Other hosts on the scheme (`wings://evil/`) get a 404, so they never become a second origin.
 private final class SchemeHandler: NSObject, WKURLSchemeHandler {
     let assets: AssetResolver
+    let host: String
+    let contentSecurityPolicy: String?
 
-    init(assets: AssetResolver) {
+    init(assets: AssetResolver, host: String, contentSecurityPolicy: String?) {
         self.assets = assets
+        self.host = host
+        self.contentSecurityPolicy = contentSecurityPolicy
     }
 
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
-        guard let url = task.request.url else { return }
-        guard let file = assets.file(for: url.path), let data = try? Data(contentsOf: file) else {
+        guard let url = task.request.url else {
+            task.didFailWithError(URLError(.badURL))
+            return
+        }
+        guard url.host()?.lowercased() == host,
+              let file = assets.file(for: url.path), let data = try? Data(contentsOf: file) else {
             let response = HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: nil)!
             task.didReceive(response)
             task.didReceive(Data("Not found".utf8))
             task.didFinish()
             return
         }
-        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [
+        var headers = [
             "Content-Type": AssetResolver.mimeType(for: file),
             "Content-Length": String(data.count),
             "Cache-Control": "no-cache"
-        ])!
+        ]
+        headers["Content-Security-Policy"] = contentSecurityPolicy
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers)!
         task.didReceive(response)
         task.didReceive(data)
         task.didFinish()

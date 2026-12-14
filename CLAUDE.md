@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #1** (#22 erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #23** (#22, #1 erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -36,7 +36,7 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 
 | Pfad | Inhalt | Regel |
 |---|---|---|
-| `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `BridgeMessage` (Wire-Format), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
+| `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `NavigationPolicy` + `ContentSecurityPolicy`, `BridgeMessage` (Wire-Format), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
 | `Sources/Wings/Host` | `AssetResolver` (geteilt), `WingsApp+macOS` (AppKit + WKWebView) | je Plattform ein Host |
 | `Sources/WingsDemo` | Demo-App, Frontend in `Frontend/` | Selbsttest über `WINGS_SELFTEST=1` |
 
@@ -48,6 +48,10 @@ Events: `WingsApp.emit` → `evaluateJavaScript("window.wings?._emit(…)")`.
 Invoke-Key: pro `WingsApp` zufällig (256 Bit), ins Bridge-Script eingesetzt (`__WINGS_INVOKE_KEY__`), bleibt
 in dessen Closure. Abgelehnte Aufrufe: `forbidden_frame`, `forbidden_origin`, `invalid_invoke_key` – geprüft
 **vor** der Command-Suche, damit fremde Seiten nicht erfahren, welche Commands es gibt.
+Navigation: `NavigationPolicy` – eigene Herkunft bleibt im Fenster; http(s)/mailto/tel aus Hauptframe oder
+neuem Fenster (`target="_blank"`) → `WingsApp.openExternally` (Standard: Browser); alles andere abgebrochen,
+iframes nur eigene Herkunft oder `about:blank`/`about:srcdoc`. CSP: `ContentSecurityPolicy.default` als Header
+jeder `wings://app`-Antwort (`WindowOptions.contentSecurityPolicy`); andere Hosts auf `wings://` → 404.
 Assets: Schema `wings://app/<pfad>` → `AssetResolver` (Pfad-Traversal blockiert, MIME inkl. `application/wasm`).
 
 ## Entscheidungen (mit Grund)
@@ -75,6 +79,11 @@ Noch kein Swift SDK für Wasm installiert (Aufgabe in M2).
 
 - Aus einem Hintergrundprozess gestartet, holt macOS das Fenster nicht nach vorn (Stage Manager zeigt nur
   ein Vorschaubild; `screencapture -l` liefert dann ~87×107 px). Zum Prüfen den Selbsttest verwenden.
+- In `main.swift` werden globale Konstanten der Reihe nach initialisiert: eine weiter unten deklarierte
+  Konstante ist beim Zugriff von oben noch leer (der Selbsttest lief so mit leerem Skript). Daher `static let`.
+- `window.open` ohne Nutzergeste blockiert WebKit, bevor ein Delegate gefragt wird; im Selbsttest daher ein
+  Link mit `target="_blank"`. `file://`-Navigation aus `wings://` verwirft WebKit ebenfalls selbst.
+- Mehrere `location`-Zuweisungen direkt hintereinander: nur die letzte erreicht den Navigation-Delegate.
 - Payloads gehen als JSON-String über die Brücke (`arguments` ist ein String), damit Swift exakt das
   dekodiert, was `JSON.stringify` erzeugt hat, statt WebKits Objekt-Bridging.
 
