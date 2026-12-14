@@ -47,6 +47,7 @@ WINGS_PAGE_REPORT=report.json WINGS_PAGE_TIMEOUT=30 …      # JSON-Bericht, Sek
 - Fehler ohne Ergebnis werden als Spec-Fehler gemeldet: Syntaxfehler, Absturz, Zeitlimit, Spec ohne Tests,
   ein nie erfüllbares Promise (WebKit verwirft den Aufruf nach ~3 s).
 - Fensterlose Teile (Spec-Suche, Ergebniszeile, Bericht) in `PageTestRunnerTests`.
+- In CI (`.github/workflows/ci.yml`) auf `macos-26`; Bericht als Artefakt `page-test-report`.
 - Später (M4): auf Linux/Windows dieselben Specs zusätzlich über WebDriver
   (`WebKitWebDriver` bzw. `msedgedriver`).
 
