@@ -32,6 +32,8 @@ public struct ProjectConfig: Codable, Equatable, Sendable {
     public var frontend: Frontend
     /// Where `wings types` writes wings.d.ts (JavaScript frontends; Swift frontends use the shared module).
     public var types: String?
+    /// Settings for `wings bundle` (Info.plist, icon, signing).
+    public var bundle: BundleSettings?
 
     public static let fileName = "wings.json"
 

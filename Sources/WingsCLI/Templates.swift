@@ -205,6 +205,7 @@ enum Templates {
             ```sh
             wings dev          # build the frontend, run with live reload (Swift changes rebuild in seconds)
             wings build        # release build (optimized frontend + host)
+            wings bundle       # signed {{Name}}.app in dist/
             WINGS_SELFTEST=1 swift run {{Name}}   # page tests in the real webview (after a build)
             ```
 
@@ -399,6 +400,7 @@ enum Templates {
             .build/
             .swiftpm/
             node_modules/
+            dist/
             .DS_Store
 
             """,
@@ -411,6 +413,7 @@ enum Templates {
             wings dev          # run with live reload (frontend: reload; Swift: rebuild + restart)
             wings types        # regenerate Sources/{{Name}}/Frontend/wings.d.ts from {{Name}}Shared
             wings build        # release build
+            wings bundle       # signed {{Name}}.app in dist/ (bundle settings in wings.json)
             WINGS_SELFTEST=1 swift run {{Name}}              # page tests in the real webview (Tests/PageSpecs)
             cd Tests/Frontend && npm install && npm test     # frontend tests without the host (wings-mocks.js)
             ```
