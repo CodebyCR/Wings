@@ -35,6 +35,21 @@ public struct NoOutput: Sendable, Equatable {
 }
 
 #if !hasFeature(Embedded)  // Embedded Swift has no Codable
+/// Something that registers typed commands: Wings' `CommandRegistry` on the host. Lets code generated
+/// by `@WingsAPI` in a shared module register an implementation without depending on Wings.
+public protocol WingsCommandRegistering {
+    func register<Command: WingsCommand & Decodable>(
+        _ command: Command.Type,
+        _ handler: @escaping @Sendable (Command) async throws -> Command.Output
+    ) where Command.Output: Encodable
+}
+
+/// Something that calls typed commands on the host: `Wings.invoker` in WingsClient (frontend).
+public protocol WingsCommandInvoking: Sendable {
+    func invoke<Command: WingsCommand & Encodable>(_ command: Command) async throws -> Command.Output
+        where Command.Output: Decodable
+}
+
 extension NoOutput: Codable {
     public init(from decoder: any Decoder) throws {
         self.init()

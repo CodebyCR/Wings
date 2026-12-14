@@ -19,15 +19,22 @@ app.commands.registerStream("progress") { (job: Job) in someAsyncSequence }   //
 app.run()
 ```
 
-With a frontend in Swift (WebAssembly), commands and events are shared types and calls are typed:
+Describe the commands once, as a protocol in a module shared by host and frontend (`WingsAPI`):
 
 ```swift
-// Shared module (host + frontend)
-struct Greet: WingsCommand, Codable { typealias Output = String; static let name = "greet"; var name: String }
+@WingsAPI                                     // generates GreeterAPICommands
+public protocol GreeterAPI: Sendable {
+    func greet(name: String) async throws -> String
+}
 
-app.commands.register(Greet.self) { greet in "Hello \(greet.name)" }   // host
-let text = try await Wings.invoke(Greet(name: "Chris"))                // frontend (WingsClient)
+struct Greeter: GreeterAPI { func greet(name: String) async throws -> String { "Hello \(name)" } }
+GreeterAPICommands.register(Greeter(), on: app.commands)                     // host
+
+let api = GreeterAPICommands.Client(Wings.invoker)                           // Swift frontend (WingsClient)
+let text = try await api.greet(name: "Chris")
 ```
+
+JavaScript frontends call the same commands by name: `await wings.invoke("greet", { name: "Chris" })`.
 
 ```js
 const text = await wings.invoke("greet", { name: "Chris" });   // JS → Swift, typed via Codable
@@ -54,7 +61,8 @@ Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 - [x] Binary commands over `wings://ipc` (raw bytes, no Base64)
 - [x] `wings://app/` scheme serving the frontend folder (path traversal blocked, `application/wasm` MIME type)
 - [x] Web Inspector toggle, dev mode (Vite, hot reload), page tests in the real webview, CI
-- [ ] `@Command` macro instead of closures, generated TypeScript types
+- [x] `@WingsAPI` macro: one protocol → command types, host registration, typed Swift client
+- [ ] Generated TypeScript types (`wings.d.ts`)
 - [ ] Capabilities: per-window allowlist of commands
 - [x] Swift SDK for WebAssembly pinned (`.swift-version`), checked in CI
 - [x] Swift→Wasm frontend example (ElementaryUI / JavaScriptKit), page-tested in CI

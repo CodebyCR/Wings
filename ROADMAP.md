@@ -76,7 +76,8 @@ JSON/Base64 (docs/BENCHMARKS.md).
 ### M3 – Entwicklerkomfort
 - **Dev-Loop für Swift-Frontends (#43, erledigt):** `WINGS_DEV_FRONTEND` + `Scripts/dev-elementary-example.sh`,
   Speichern → sichtbar ≈3 s (vorher ≈8–11 s bzw. manuell). Wandert später in `wings dev` (#13).
-- `@Command`-Makro für Funktionen, `@Commands` für Typen
+- `@Command`-Makro für Funktionen, `@Commands` für Typen → **umgesetzt als `@WingsAPI` (#11):** API als Protokoll
+  im Shared-Modul; erzeugt Command-Typen, Host-Registrierung und Swift-Client aus einer Quelle
 - `wings-mocks.js` zum Testen von Frontends ohne Host (#26)
 - TypeScript-Typen (`wings.d.ts`) aus den Command-Signaturen generieren
 - CLI `wings`: `new`, `dev`, `build`

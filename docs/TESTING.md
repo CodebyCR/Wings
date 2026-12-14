@@ -82,6 +82,11 @@ installiert Toolchain (swiftly, `.swift-version`) und SDK (`Scripts/wasm-sdk.env
 in der echten Webview aus (Swift-Frontend lädt von `wings://app`, Klicks ändern Swift-State, Brücke und CSP
 aktiv). Lokal: `Scripts/build-elementary-example.sh`, dann im Host `WINGS_PAGE_TESTS=../PageSpecs swift run`.
 
+## `@WingsAPI`
+`WingsAPIMacroTests` (Expansion und Diagnosen, `SwiftSyntaxMacrosGenericTestSupport` unter Swift Testing) und
+`WingsAPITests` (echtes Protokoll, Registrierung an der `CommandRegistry`, erzeugter `Client` über JSON wie die
+Brücke, JS-Aufruf per Name, Fehlercodes). Ende-zu-Ende im ElementaryCounter-Beispiel (`CounterAPI`).
+
 ## Live Reload
 `DevFrontendTests`: Ordner-Schnappschüsse (neu, geändert, gelöscht), eine Serie von Änderungen ergibt genau ein
 Neuladen nach der Entprellung, ohne Änderung keins, Auflösung von `WINGS_DEV_FRONTEND` (nur Debug-Build).
