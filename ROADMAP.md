@@ -28,8 +28,8 @@ Teststrategie: `docs/TESTING.md`, Recherche: `docs/research/`.
   Kein generischer „rufe beliebiges Swift“-Pfad, kein Zugriff aus fremden Seiten oder iframes.
 - **Kein mitgelieferter Browser.** Immer die System-Webview; Unterschiede zwischen Engines werden
   dokumentiert statt versteckt.
-- **Jede Brücken-Änderung bekommt einen Selbsttest**, der echtes Seiten-JavaScript ausführt
-  (`WINGS_SELFTEST`), nicht nur Unit-Tests.
+- **Jede Brücken-Änderung bekommt einen Seiten-Test** (`Tests/PageSpecs`), der echtes Seiten-JavaScript
+  ausführt (`WINGS_SELFTEST=1`), nicht nur Unit-Tests.
 
 ## Meilensteine
 

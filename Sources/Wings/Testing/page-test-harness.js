@@ -1,0 +1,71 @@
+// Wraps a page spec (Tests/PageSpecs/*.js). Runs as the body of an async function in the page
+// (`callAsyncJavaScript`), so the spec can use `await` at the top level. Not subject to the CSP.
+const __wingsTests = [];
+
+/** Registers a test. `options.timeout` in ms (default 10 000). */
+const test = (name, fn, options = {}) => __wingsTests.push({ name, fn, timeout: options.timeout ?? 10000 });
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Throws unless `actual === expected`; returns `actual`. */
+const expect = (label, actual, expected) => {
+  if (!Object.is(actual, expected)) {
+    throw new Error(`${label}: got ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+  }
+  return actual;
+};
+
+/** Throws with `message` unless `condition` is truthy. */
+const assert = (condition, message = "assertion failed") => {
+  if (!condition) throw new Error(message);
+};
+
+/** Resolves with the rejection value of `promise`; throws if it resolves. */
+const rejects = async (promise) => {
+  try { await promise; } catch (error) { return error; }
+  throw new Error("expected the promise to reject");
+};
+
+/**
+ * Retries `fn` until it returns something other than `false`/`undefined` without throwing,
+ * for effects that happen asynchronously (events, navigation, DOM updates).
+ */
+const eventually = async (fn, { timeout = 2000, interval = 25 } = {}) => {
+  const end = Date.now() + timeout;
+  let last;
+  for (;;) {
+    try {
+      const value = await fn();
+      if (value !== false && value !== undefined) return value;
+      last = new Error("condition not met");
+    } catch (error) {
+      last = error;
+    }
+    if (Date.now() > end) throw new Error(`eventually: gave up after ${timeout} ms: ${last?.message ?? last}`);
+    await sleep(interval);
+  }
+};
+
+/** What the host did outside the page while testing. */
+const host = Object.freeze({
+  /** URLs handed to `WingsApp.openExternally` (recorded instead of opening a browser). */
+  openedExternally: () => wings.invoke("__wings_test_openedExternally"),
+});
+
+/*__WINGS_SPEC__*/
+
+const __wingsResults = [];
+for (const { name, fn, timeout } of __wingsTests) {
+  const start = performance.now();
+  try {
+    await Promise.race([
+      fn(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error(`timed out after ${timeout} ms`)), timeout)),
+    ]);
+    __wingsResults.push({ name, ok: true, ms: Math.round(performance.now() - start) });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : JSON.stringify(error);
+    __wingsResults.push({ name, ok: false, error: message, ms: Math.round(performance.now() - start) });
+  }
+}
+return JSON.stringify(__wingsResults);

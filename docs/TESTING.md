@@ -28,13 +28,25 @@ Zufällige Eingaben statt Einzelfälle, wo Escaping Sicherheit bedeutet:
 
 ## Ebene 3 – Seiten-Tests in der echten Webview
 macOS bietet keinen WebDriver für WKWebView. Deshalb läuft der Test **in** der App:
-- Heute: `WINGS_SELFTEST=1 swift run WingsDemo` – führt JavaScript in der Seite aus
-  (`WingsApp.evaluate`, intern `callAsyncJavaScript`), gibt `SELFTEST OK {json}` aus, Exit-Code 0/1.
-  Prüft u. a.: direkte `postMessage`-Aufrufe ohne/mit falschem Invoke-Key, Aufrufe aus einem iframe
-  (`forbidden_frame`), fremde iframes bleiben leer, Navigation nach außen landet bei `openExternally`
-  (im Test aufgezeichnet statt Browser), CSP blockiert `eval` und Inline-Skripte.
-- Ausbau (M1 #5): Spec-Dateien (`Tests/PageSpecs/*.js`), je Spec eine frische App-Instanz,
-  Helfer `eventually()` für asynchrone Effekte, JSON-Bericht, Zeitlimit pro Spec. Läuft in CI.
+Seiten-Testläufer (`PageTestRunner`), in jede Wings-App über `WingsApp.run()` eingebaut:
+
+```sh
+WINGS_SELFTEST=1 swift run WingsDemo                       # alle Specs in Tests/PageSpecs
+WINGS_PAGE_TESTS=Tests/PageSpecs/csp.js swift run WingsDemo # einzelne Dateien/Ordner, kommagetrennt
+WINGS_PAGE_REPORT=report.json WINGS_PAGE_TIMEOUT=30 …      # JSON-Bericht, Sekunden pro Spec
+```
+
+- **Frische App pro Spec:** Der Läufer startet die App je Spec als Kindprozess (`WINGS_PAGE_SPEC=<datei>`),
+  Zeitlimit pro Spec (Standard 30 s, danach `terminate`/`SIGKILL`), Exit-Code 0 nur wenn alles grün.
+- **Spec-Format:** einfaches JavaScript, läuft als Rumpf einer async-Funktion in der Seite
+  (`callAsyncJavaScript`, nicht von der CSP betroffen). Helfer: `test(name, fn, {timeout})` (Standard 10 s),
+  `expect(label, actual, expected)`, `assert`, `rejects(promise)`, `eventually(fn, {timeout, interval})`,
+  `sleep`, `host.openedExternally()` (im Test aufgezeichnete Links statt Browser).
+- **Specs heute:** `bridge.js` (Rundreisen, Fehlercodes, Events, API), `security.js` (Invoke-Key, iframes,
+  Navigation), `csp.js` (`eval`, Inline-Skripte, Violation-Event).
+- Fehler ohne Ergebnis werden als Spec-Fehler gemeldet: Syntaxfehler, Absturz, Zeitlimit, Spec ohne Tests,
+  ein nie erfüllbares Promise (WebKit verwirft den Aufruf nach ~3 s).
+- Fensterlose Teile (Spec-Suche, Ergebniszeile, Bericht) in `PageTestRunnerTests`.
 - Später (M4): auf Linux/Windows dieselben Specs zusätzlich über WebDriver
   (`WebKitWebDriver` bzw. `msedgedriver`).
 
