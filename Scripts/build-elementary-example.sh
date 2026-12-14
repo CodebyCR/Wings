@@ -15,10 +15,19 @@ FRONTEND=Examples/ElementaryCounter/Frontend
 OUT="$ROOT/Examples/ElementaryCounter/Host/Sources/ElementaryCounter/Web/app"
 
 start=$(date +%s)
+: "${OUT:?}"
+# Build into a side folder and swap at the end, so a host in dev mode (WINGS_DEV_FRONTEND) never
+# reloads a half-written app.
+FINAL="$OUT"
+OUT="$FINAL.new"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 # The plugin runs sandboxed and may only write inside the package unless a folder is allowed.
-(cd "$FRONTEND" && swiftly run swift package --swift-sdk "$SDK" --allow-writing-to-directory "$OUT" js -c release --output "$OUT")
+# WINGS_WASM_OPTIMIZE=0 skips wasm-opt (dev loop: ~2 s instead of ~9 s per change, 3× larger .wasm).
+OPTIMIZE=""
+[ "${WINGS_WASM_OPTIMIZE:-1}" = "0" ] && OPTIMIZE="--no-optimize"
+# shellcheck disable=SC2086
+(cd "$FRONTEND" && swiftly run swift package --swift-sdk "$SDK" --allow-writing-to-directory "$OUT" js -c release $OPTIMIZE --output "$OUT")
 seconds=$(( $(date +%s) - start ))
 
 # PackageToJS imports its WASI shim by npm name ('@bjorn3/browser_wasi_shim'), which a page can't
@@ -37,7 +46,12 @@ grep -q "vendor/browser_wasi_shim/index.js" "$OUT/platforms/browser.js" || { ech
 # Only what the browser loads.
 rm -f "$OUT"/*.d.ts "$OUT"/platforms/*.d.ts "$OUT"/platforms/node.js "$OUT/package.json"
 
+rm -rf "$FINAL"
+mv "$OUT" "$FINAL"
+OUT="$FINAL"
+
 WASM=$(ls "$OUT"/*.wasm)
 bytes=$(wc -c < "$WASM" | tr -d ' ')
-gz=$(gzip -9 -c "$WASM" | wc -c | tr -d ' ')
+# gzip -9 of an unoptimized .wasm takes about a second; skip it in the dev loop.
+if [ -n "$OPTIMIZE" ]; then gz=0; else gz=$(gzip -9 -c "$WASM" | wc -c | tr -d ' '); fi
 echo "Frontend built in ${seconds}s: $(basename "$WASM") $((bytes / 1024)) KB (gzip $((gz / 1024)) KB), WASI shim $SHIM_VERSION"

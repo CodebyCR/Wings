@@ -67,11 +67,35 @@ public final class WingsApp: NSObject {
     /// webview. Defaults to the system's default browser / handler.
     public var openExternally: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
 
-    /// - Parameter frontend: Folder with `index.html` (and JS, CSS, Wasm …).
+    /// The folder served in dev mode (`WINGS_DEV_FRONTEND`), watched for live reload.
+    private let watchedFrontend: URL?
+    private var frontendWatcher: FolderWatcher?
+
+    /// - Parameter frontend: Folder with `index.html` (and JS, CSS, Wasm …). In debug builds
+    ///   `WINGS_DEV_FRONTEND=<folder>` serves another folder instead and reloads the page when it changes.
     public init(frontend: URL, options: WindowOptions) {
-        self.assets = AssetResolver(root: frontend)
+        var root = frontend
+        var watched: URL?
+        switch DevServer.resolveFrontend() {
+        case .bundled:
+            break
+        case .watched(let folder):
+            root = folder
+            watched = folder
+            setvbuf(stdout, nil, _IOLBF, 0) // line-buffered, so tools see the dev messages right away
+            print("Wings: dev frontend \(folder.path), reloading on changes")
+        case .ignored(let reason):
+            print("Wings: \(reason)")
+        }
+        self.assets = AssetResolver(root: root)
+        self.watchedFrontend = watched
         self.options = options
         super.init()
+    }
+
+    /// Reloads the page (dev mode does this when the frontend folder changes).
+    public func reload() {
+        webView?.reload()
     }
 
     /// Shows the window and runs the app until the window closes.
@@ -200,7 +224,10 @@ public final class WingsApp: NSObject {
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.isInspectable = options.developerTools
         navigation.policy = NavigationPolicy(allowedOrigins: allowedOrigins)
-        navigation.onFinish = { [unowned self] in self.onLoad?(self) }
+        navigation.onFinish = { [unowned self] in
+            if self.watchedFrontend != nil { print("Wings: page loaded") }
+            self.onLoad?(self)
+        }
         // A new document (reload, navigation) or a crashed web process can't read its streams anymore.
         navigation.onPageGone = { [streams] in Task { await streams.cancelAll() } }
         navigation.openExternally = { [unowned self] url in self.openExternally(url) }
@@ -221,6 +248,16 @@ public final class WingsApp: NSObject {
         self.window = window
 
         webView.load(URLRequest(url: startURL))
+        if let watchedFrontend {
+            let watcher = FolderWatcher(root: watchedFrontend) { [weak self] in
+                await MainActor.run {
+                    print("Wings: frontend changed, reloading")
+                    self?.reload()
+                }
+            }
+            watcher.start()
+            frontendWatcher = watcher
+        }
         NSApp.activate()
     }
 }

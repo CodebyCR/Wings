@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: M3, Reihenfolge laut Empfehlung in ROADMAP.md (#10)** (M1, M2 bis auf #25 erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #11 (@Command-Makro)** (M1, M2 und #43 Dev-Loop erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -46,7 +46,7 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | `Examples/WasmProbe` | Kleinstes Paket für Swift → Wasm (Codable, async), eigenes `Package.swift` | `Scripts/wasm-check.sh` |
 | `Examples/ElementaryCounter` | `Shared` (gemeinsame Typen), `Frontend` (ElementaryUI → Wasm, volles SDK), `Host` (Wings-App, lädt `Web/` oder `WebJS/`), `PageSpecs`, `PageBenchmarks` | `Web/app/` wird erzeugt, nicht eingecheckt |
 | `Benchmarks/` | Tauris Bench-Szenarien als Wings-Apps + `bench_ipc`; Ergebnisse in `Benchmarks/results/` | eigenes Paket, `.data/` ignoriert |
-| `Scripts` | `run-benchmarks.sh`, `wasm-check.sh`, `run-wasi.mjs` (WASI-Laufzeit von Node), `wasm-sdk.env`, `build-elementary-example.sh`, `test-wings-client.sh`, `measure-frontends.sh` | |
+| `Scripts` | `dev-elementary-example.sh`, `run-benchmarks.sh`, `wasm-check.sh`, `run-wasi.mjs` (WASI-Laufzeit von Node), `wasm-sdk.env`, `build-elementary-example.sh`, `test-wings-client.sh`, `measure-frontends.sh` | |
 | `Tests/PageSpecs` | JS-Specs für die echte Webview (gegen WingsDemo) | Helfer siehe docs/TESTING.md |
 
 Ablauf eines Aufrufs: `wings.invoke(name, args)` → `webkit.messageHandlers.wings.postMessage`
@@ -83,6 +83,11 @@ Dev-Modus: `WindowOptions.devServerURL` oder `WINGS_DEV_URL` → Fenster lädt v
 (exakt Schema/Host/Port) zusätzlich für Dispatcher und Navigation erlaubt; nur im Debug-Build (`#if DEBUG`
 in Wings), Release ignoriert sie mit Meldung. CSP gilt dort nicht (Vite liefert die Seite); `csp.js`
 überspringt sich (`host.devMode`).
+Live Reload (#43): `WINGS_DEV_FRONTEND=<ordner>` (nur Debug-Build, `DevServer.resolveFrontend`) – Host liefert
+aus diesem Ordner statt der Bundle-Kopie, `FolderWatcher` (Polling, Entprellung 300 ms) lädt bei Änderungen
+neu; Meldungen `Wings: page loaded` / `frontend changed, reloading` (zeilengepuffert). JS-Frontends direkt
+(≈0,5 s), Swift-Frontends mit `Scripts/dev-elementary-example.sh` (baut bei jedem Speichern ohne `wasm-opt`,
+`WINGS_WASM_OPTIMIZE=0`; Speichern → sichtbar ≈3 s; `--measure` misst eine echte Änderung).
 Assets: Schema `wings://app/<pfad>` → `AssetResolver` (Pfad-Traversal blockiert, MIME inkl. `application/wasm`).
 
 ## Entscheidungen (mit Grund)
@@ -208,6 +213,8 @@ Größen (ohne Debug-Infos): reine Standardbibliothek 5,7 MB, `FoundationEssenti
   Benchmarks), liest zuerst `ProcessInfo.processInfo.environment["HOME"]`.
 - hyperfine 2 startet Befehle ohne Shell (`VAR=… cmd` geht nicht, `--env` oder Variable für hyperfine setzen)
   und hat ein neues JSON-Schema (`results[].measurements[].time_wall_clock.value`, `memory_peak_resident`).
+- SwiftPM kopiert Ressourcen ins Bundle; eine laufende App sieht Änderungen im Quellordner nicht → Dev-Modus
+  `WINGS_DEV_FRONTEND`. Für Wasm-Debug-Builds (`-c debug`) ist der Build *langsamer* als Release (41 s vs. 2 s).
 - Payloads gehen als JSON-String über die Brücke (`arguments` ist ein String), damit Swift exakt das
   dekodiert, was `JSON.stringify` erzeugt hat, statt WebKits Objekt-Bridging.
 

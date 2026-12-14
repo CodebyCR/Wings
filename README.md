@@ -104,6 +104,16 @@ Scripts/build-elementary-example.sh                 # Frontend → Host/Sources/
 cd Examples/ElementaryCounter/Host && swift run     # opens the window
 ```
 
+### Live reload without a dev server
+
+`WINGS_DEV_FRONTEND=<folder>` (debug builds) serves the frontend straight from that folder and reloads the
+page when it changes – plain HTML/JS needs nothing else, a Swift frontend is rebuilt on every save:
+
+```sh
+WINGS_DEV_FRONTEND=Sources/WingsDemo/Frontend swift run WingsDemo   # JS: save → reloaded in ~0.5 s
+Scripts/dev-elementary-example.sh                                  # Swift (Wasm): save → visible in ~3 s
+```
+
 ### Dev mode (hot reload)
 
 Load the frontend from a dev server instead of the bundled folder. The bridge works the same; the

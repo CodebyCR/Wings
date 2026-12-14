@@ -49,4 +49,35 @@ public enum DevServer {
         }
         return .devServer(url)
     }
+
+    /// Serves the frontend from this folder instead of the app bundle and reloads the page when it
+    /// changes: `WINGS_DEV_FRONTEND=Frontend/dist swift run MyApp`. Debug builds only.
+    public static let frontendVariable = "WINGS_DEV_FRONTEND"
+
+    public enum FrontendResolution: Sendable, Equatable {
+        /// Serve the frontend folder the app was given (its bundle resources).
+        case bundled
+        /// Serve and watch this folder.
+        case watched(URL)
+        /// Configured but unusable; serve the bundle and say why.
+        case ignored(String)
+    }
+
+    /// Decides which frontend folder to serve. Relative paths are resolved against `currentDirectory`.
+    public static func resolveFrontend(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        currentDirectory: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
+        isDebugBuild: Bool = isDebugBuild
+    ) -> FrontendResolution {
+        guard let raw = environment[frontendVariable], !raw.isEmpty else { return .bundled }
+        guard isDebugBuild else {
+            return .ignored("Dev frontend \(raw) ignored: live reload is only available in debug builds.")
+        }
+        let url = raw.hasPrefix("/") ? URL(fileURLWithPath: raw) : currentDirectory.appending(path: raw)
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            return .ignored("Dev frontend \(raw) ignored: not a folder.")
+        }
+        return .watched(url.standardizedFileURL)
+    }
 }
