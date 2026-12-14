@@ -48,6 +48,13 @@ jobs:
       - name: Unit and property tests
         run: swift test --skip-build
 
+      # wings-mocks.js and the example's JS frontend tested without a host (Node, happy-dom).
+      - name: JavaScript tests (no host)
+        working-directory: JavaScript
+        run: |
+          npm ci --no-fund --no-audit
+          npm test
+
       # wings-typegen output is up to date and type-checks with TypeScript (Scripts/check-types.sh).
       - name: TypeScript types
         run: Scripts/check-types.sh

@@ -93,6 +93,18 @@ WINGS_SELFTEST=1 swift run WingsDemo    # page tests: runs Tests/PageSpecs/*.js 
 swift test
 ```
 
+### Testing a frontend without the host
+
+`JavaScript/wings-mocks.js` installs a fake `wings` that behaves like the bridge (same API, errors as
+`{ code, message }`, JSON round trips), for unit tests in Node or a browser:
+
+```js
+import { mockInvoke, mockEvents, emitFromHost, clearMocks } from "./wings-mocks.js";
+mockInvoke({ counterStats: () => ({ lastCount: 0, changes: 0 }) });   // typed with mockInvoke<WingsCommands>
+const events = mockEvents();                                           // events.emitted records wings.emit
+emitFromHost("counterReset", { previousCount: 3 });                    // reaches wings.listen
+```
+
 ### Swift → WebAssembly (toolchain check)
 
 The frontend-in-Swift path needs the swift.org toolchain pinned in `.swift-version` and the matching
