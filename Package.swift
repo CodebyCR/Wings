@@ -75,12 +75,24 @@ let package = Package(
             providers: [.apt(["libwebkitgtk-6.0-dev"])]
         ),
         .target(name: "CWingsGTK", dependencies: [.target(name: "CWebKitGTK", condition: .when(platforms: [.linux]))]),
+        // Windows host: Win32 + WebView2 in C++ behind a C API. SDK headers come from
+        // Scripts/windows/fetch-webview2.ps1 (vendor/, not checked in); WebView2Loader.dll is loaded at runtime.
+        .target(
+            name: "CWingsWebView2",
+            linkerSettings: [
+                .linkedLibrary("ole32", .when(platforms: [.windows])),
+                .linkedLibrary("user32", .when(platforms: [.windows])),
+                .linkedLibrary("shell32", .when(platforms: [.windows])),
+                .linkedLibrary("shlwapi", .when(platforms: [.windows])),
+            ]
+        ),
         .target(
             name: "Wings",
             dependencies: [
                 "WingsShared", "CWingsSupport",
                 .target(name: "CWebKitGTK", condition: .when(platforms: [.linux])),
                 .target(name: "CWingsGTK", condition: .when(platforms: [.linux])),
+                .target(name: "CWingsWebView2", condition: .when(platforms: [.windows])),
             ],
             resources: [.copy("Bridge/wings-bridge.js"), .copy("Testing/page-test-harness.js")]
         ),
@@ -99,5 +111,6 @@ let package = Package(
                 .product(name: "SwiftSyntaxMacrosGenericTestSupport", package: "swift-syntax"),
             ]
         )
-    ]
+    ],
+    cxxLanguageStandard: .cxx17
 )

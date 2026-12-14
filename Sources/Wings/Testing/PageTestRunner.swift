@@ -222,7 +222,9 @@ public enum PageTestRunner {
         if finished.wait(timeout: .now() + timeout) == .timedOut {
             process.terminate()
             _ = finished.wait(timeout: .now() + 2)
+            #if !os(Windows) // terminate() already is TerminateProcess there
             if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+            #endif
             output.fileHandleForReading.readabilityHandler = nil
             return SpecResult(
                 file: file, ok: false, durationMs: elapsed(), tests: [],

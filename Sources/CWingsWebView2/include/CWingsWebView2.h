@@ -1,0 +1,89 @@
+// C API of the Windows host: Win32 windows with Microsoft Edge WebView2. The C++ side (webview2_host.cpp)
+// owns COM, the message loop and WebView2; Swift (WindowsPlatform/WindowsWindow) only answers callbacks.
+// Strings are UTF-8. Empty on other platforms.
+#pragma once
+#ifdef _WIN32
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct WingsWinWindow WingsWinWindow;
+typedef struct WingsWinRequest WingsWinRequest;
+
+/// What a window reports. `context` comes back as the first argument.
+typedef struct {
+    void *context;
+    /// The page finished loading.
+    void (*load_finished)(void *context);
+    /// A new document replaced the page, or the browser process failed.
+    void (*page_gone)(void *context);
+    /// A navigation starts; return 1 to cancel it. `main_frame` is 0 for iframes.
+    int (*navigation_starting)(void *context, const char *url, int main_frame);
+    /// `target="_blank"` / `window.open`: never opened by WebView2 itself.
+    void (*new_window)(void *context, const char *url);
+    /// A request of the app's scheme; answer it (now or later) with `wings_win_request_respond`.
+    void (*scheme_request)(void *context, WingsWinRequest *request);
+    /// A message from `window.chrome.webview.postMessage` (used for `evaluate` results).
+    void (*web_message)(void *context, const char *message);
+    /// The window became active (focused).
+    void (*activated)(void *context);
+    /// The window is gone; the pointer is invalid after this call.
+    void (*closed)(void *context);
+} WingsWinCallbacks;
+
+typedef struct {
+    const char *title;
+    int width, height;
+    int resizable;
+    int min_width, min_height; // 0: none
+    const char *bridge_script; // injected at document creation
+    int developer_tools;
+    int transparent;
+} WingsWinWindowOptions;
+
+/// COM, DPI awareness, the window class, and the WebView2 environment with `scheme` registered as a
+/// secure custom scheme. Returns 0 on success; else writes a message (free with wings_win_free).
+int wings_win_init(const char *scheme, char **error);
+/// Runs the message loop (and Swift's main queue) until the last window closed or `wings_win_quit`.
+void wings_win_run(void);
+void wings_win_quit(void);
+void wings_win_open_url(const char *url);
+void wings_win_free(void *pointer);
+
+/// Menu bar for windows created afterwards. `virtual_key` 0: no shortcut handling (label only).
+/// `modifiers`: 1 Ctrl, 2 Shift, 4 Alt.
+void wings_win_menus_reset(void);
+void wings_win_menus_add_menu(const char *title);
+void wings_win_menus_add_item(const char *title, int command, unsigned virtual_key, int modifiers);
+void wings_win_menus_add_separator(void);
+void wings_win_menus_set_handler(void *context, void (*handler)(void *context, int command));
+
+WingsWinWindow *wings_win_window_new(const WingsWinWindowOptions *options, WingsWinCallbacks callbacks);
+void wings_win_window_navigate(WingsWinWindow *window, const char *url);
+void wings_win_window_run_script(WingsWinWindow *window, const char *script);
+void wings_win_window_reload(WingsWinWindow *window);
+void wings_win_window_set_title(WingsWinWindow *window, const char *title);
+/// Free the results with wings_win_free.
+char *wings_win_window_title(WingsWinWindow *window);
+char *wings_win_window_url(WingsWinWindow *window);
+int wings_win_window_is_active(WingsWinWindow *window);
+void wings_win_window_client_size(WingsWinWindow *window, int *width, int *height);
+void wings_win_window_focus(WingsWinWindow *window);
+void wings_win_window_minimize(WingsWinWindow *window);
+void wings_win_window_close(WingsWinWindow *window);
+
+const char *wings_win_request_method(WingsWinRequest *request);
+const char *wings_win_request_url(WingsWinRequest *request);
+/// "Name: value\n" lines.
+const char *wings_win_request_headers(WingsWinRequest *request);
+size_t wings_win_request_body(WingsWinRequest *request, const uint8_t **bytes);
+/// Answers and frees the request. `headers`: "Name: value\r\n" lines.
+void wings_win_request_respond(WingsWinRequest *request, int status, const char *headers, const uint8_t *body, size_t length);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

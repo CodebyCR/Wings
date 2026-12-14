@@ -21,7 +21,7 @@ final class LinuxPlatform: Platform {
     weak var frontWindow: LinuxWindow?
     private var schemeRegistered = false
     private var onLaunch: (@MainActor () -> Void)?
-    private var menus = MenuModel()
+    private var bar: [AppMenu] = []
 
     func run(onLaunch: @escaping @MainActor () -> Void) {
         self.onLaunch = onLaunch
@@ -80,46 +80,22 @@ final class LinuxPlatform: Platform {
 
     func installMenus(appName: String, menus appMenus: [AppMenu], emit: @escaping @MainActor (String) -> Void) {
         guard let application else { return }
-        var model = MenuModel()
-        model.add(appName, [
-            .action("Quit \(appName)", shortcut: "cmd+q") { [weak self] in self?.quit() },
-        ])
-        for menu in appMenus {
-            model.add(menu.title, menu.items.map { item in
-                switch item.kind {
-                case .emit(let event): AppMenuItem.action(item.title, shortcut: nil) { emit(event) }.with(item.shortcut)
-                case .action, .separator: item
-                }
-            })
-        }
-        // Editing goes to the web view of the target window (GTK handles the keys in the page anyway;
-        // the items make them visible and reachable).
-        let editing: [(String, String, String)] = [
-            ("Undo", "cmd+z", "Undo"), ("Redo", "cmd+shift+z", "Redo"), ("Cut", "cmd+x", "Cut"),
-            ("Copy", "cmd+c", "Copy"), ("Paste", "cmd+v", "Paste"), ("Select All", "cmd+a", "SelectAll"),
-        ]
-        model.add("Edit", editing.map { title, shortcut, command in
-            .action(title, shortcut: shortcut) { [weak self] in self?.targetWindow?.editingCommand(command) }
-        })
-        model.add("Window", [
-            .action("Minimize", shortcut: "cmd+m") { [weak self] in self?.targetWindow?.minimize() },
-            .action("Close", shortcut: "cmd+w") { [weak self] in self?.targetWindow?.close() },
-        ])
-        model.install(on: application)
-        self.menus = model
+        let bar = StandardMenus.build(appName: appName, menus: appMenus, emit: emit, actions: StandardMenuActions(
+            quit: { [weak self] in self?.quit() },
+            editingCommand: { [weak self] command in self?.targetWindow?.editingCommand(command) },
+            minimize: { [weak self] in self?.targetWindow?.minimize() },
+            close: { [weak self] in self?.targetWindow?.close() }
+        ))
+        MenuModel.install(bar, on: application)
+        self.bar = bar
     }
 
     func menuInfo() -> [PageTestRunner.MenuInfo] {
-        menus.menus.map { menu in
-            PageTestRunner.MenuInfo(title: menu.title, items: menu.items.filter { if case .separator = $0.kind { false } else { true } }.map {
-                PageTestRunner.MenuInfo.Item(title: $0.title, key: $0.shortcut?.key ?? "", modifiers: $0.shortcut?.modifierText ?? "")
-            })
-        }
+        StandardMenus.info(bar)
     }
 
     func performMenuItem(_ path: String) throws {
-        let parts = path.split(separator: "/").map(String.init)
-        guard parts.count == 2, let action = menus.action(menu: parts[0], item: parts[1]) else {
+        guard let action = StandardMenus.action(in: bar, path: path) else {
             throw CommandError(code: "no_menu_item", message: "No menu item '\(path)'.")
         }
         action()
@@ -143,24 +119,14 @@ final class LinuxPlatform: Platform {
     }
 }
 
-/// The menu bar as GMenu models with one `app.wings-<n>` action per item, and accelerators.
+/// Renders the menu bar as GMenu models with one `app.wings-<n>` action per item, and accelerators.
 @MainActor
-private struct MenuModel {
-    private(set) var menus: [AppMenu] = []
-    private var actions: [(menu: String, item: String, run: @MainActor () -> Void)] = []
-
-    mutating func add(_ title: String, _ items: [AppMenuItem]) {
-        menus.append(AppMenu(title, items))
-    }
-
-    func action(menu: String, item: String) -> (@MainActor () -> Void)? {
-        actions.first { $0.menu == menu && $0.item == item }?.run
-    }
-
-    mutating func install(on application: UnsafeMutablePointer<GtkApplication>) {
+private enum MenuModel {
+    static func install(_ bar: [AppMenu], on application: UnsafeMutablePointer<GtkApplication>) {
         let actionMap = OpaquePointer(application)
-        let bar = g_menu_new()
-        for menu in menus {
+        let model = g_menu_new()
+        var count = 0
+        for menu in bar {
             let submenu = g_menu_new()
             var section = g_menu_new()
             for item in menu.items {
@@ -170,8 +136,8 @@ private struct MenuModel {
                     g_object_unref(UnsafeMutableRawPointer(section))
                     section = g_menu_new()
                 case .action(let run):
-                    let name = "wings-\(actions.count)"
-                    actions.append((menu.title, item.title, run))
+                    let name = "wings-\(count)"
+                    count += 1
                     let action = g_simple_action_new(name, nil)!
                     let box = Unmanaged.passRetained(ActionBox(run)).toOpaque()
                     typealias Activate = @convention(c) (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Void
@@ -189,19 +155,19 @@ private struct MenuModel {
                         free(UnsafeMutableRawPointer(mutating: accels[0]))
                     }
                 case .emit:
-                    break // turned into actions by LinuxPlatform.installMenus
+                    break // StandardMenus turns them into actions
                 }
             }
             g_menu_append_section(submenu, nil, gMenuModel(section))
             g_object_unref(UnsafeMutableRawPointer(section))
-            g_menu_append_submenu(bar, menu.title, gMenuModel(submenu))
+            g_menu_append_submenu(model, menu.title, gMenuModel(submenu))
             g_object_unref(UnsafeMutableRawPointer(submenu))
         }
-        gtk_application_set_menubar(application, gMenuModel(bar))
-        g_object_unref(UnsafeMutableRawPointer(bar))
+        gtk_application_set_menubar(application, gMenuModel(model))
+        g_object_unref(UnsafeMutableRawPointer(model))
     }
 
-    private func gMenuModel(_ menu: OpaquePointer?) -> UnsafeMutablePointer<GMenuModel>? {
+    private static func gMenuModel(_ menu: OpaquePointer?) -> UnsafeMutablePointer<GMenuModel>? {
         menu.map { UnsafeMutableRawPointer($0).assumingMemoryBound(to: GMenuModel.self) }
     }
 }
@@ -209,13 +175,5 @@ private struct MenuModel {
 private final class ActionBox {
     let run: @MainActor () -> Void
     init(_ run: @escaping @MainActor () -> Void) { self.run = run }
-}
-
-private extension AppMenuItem {
-    func with(_ shortcut: KeyShortcut?) -> AppMenuItem {
-        var copy = self
-        copy.shortcut = shortcut
-        return copy
-    }
 }
 #endif
