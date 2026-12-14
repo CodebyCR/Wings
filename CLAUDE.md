@@ -54,7 +54,9 @@ Nachrichtenarten (`InvokeRequest.Kind`, Feld `kind` im Body): `invoke` (Standard
 `stream.next`, `stream.cancel` – alle durchlaufen dieselben Prüfungen im `Dispatcher`.
 Events Swift → JS: `WingsApp.emit` → `evaluateJavaScript("window.wings?._emit(…)")`.
 Events JS → Swift: `wings.emit(name, payload)` → `EventHub.deliver` → typisierte Listener; Promise löst nach
-den Listenern auf. Eventnamen: `EventName` (`[A-Za-z0-9-/:_]+`), gleiche Regel im Bridge-Script (Property-Test).
+den Listenern auf. **Reihenfolge garantiert:** der Host reiht Events beim Eintreffen synchron in eine
+`OrderedLane` ein (sonst bekäme jede Nachricht einen eigenen, nebenläufigen Task – das vertauschte ~1/3 der
+Events). Commands (`invoke`) und Streams laufen weiter parallel. Eventnamen: `EventName` (`[A-Za-z0-9-/:_]+`), gleiche Regel im Bridge-Script (Property-Test).
 Streams: `registerStream` liefert eine `AsyncSequence`; `wings.stream()` ist ein Async-Iterator, **pull-basiert**
 (je `next()` ein Element, eigener Task pro Schritt). Abbruch durch `break`/`return()`, `FinalizationRegistry`
 (Iterator ohne Abschluss eingesammelt) oder neues Dokument (`didCommit`, Web-Prozess beendet → `cancelAll`).
