@@ -41,8 +41,11 @@ public struct CommandError: Error, Codable, Sendable, Equatable {
 public final class CommandRegistry: @unchecked Sendable {
     public typealias RawHandler = @Sendable (Data) async throws(CommandError) -> Data
 
+    typealias RawStreamHandler = @Sendable (Data) async throws(CommandError) -> any StreamCursor
+
     private let lock = NSLock()
     private var handlers: [String: RawHandler] = [:]
+    private var streamHandlers: [String: RawStreamHandler] = [:]
     private let decoder = JSONDecoder()
     private let encoder = JSONEncoder()
 
@@ -82,8 +85,54 @@ public final class CommandRegistry: @unchecked Sendable {
         register(name) { (_: NoArguments) in try await handler() }
     }
 
+    /// Registers a stream command: `handler` returns an `AsyncSequence` that the page iterates with
+    /// `for await (const value of wings.stream(name, args))`. Each element is encoded to JSON.
+    /// Leaving the loop in the page cancels the sequence (its task is cancelled, `onTermination` runs).
+    public func registerStream<Arguments: Decodable & Sendable, Sequence: AsyncSequence & Sendable>(
+        _ name: String,
+        _ handler: @escaping @Sendable (Arguments) async throws -> Sequence
+    ) where Sequence.Element: Encodable & Sendable {
+        let decoder = decoder
+        let raw: RawStreamHandler = { (data: Data) async throws(CommandError) -> any StreamCursor in
+            let arguments: Arguments
+            do {
+                arguments = try decoder.decode(Arguments.self, from: data.isEmpty ? Data("{}".utf8) : data)
+            } catch {
+                throw .invalidArguments(name, error)
+            }
+            do {
+                return SequenceCursor(try await handler(arguments), name: name)
+            } catch let error as CommandError {
+                throw error
+            } catch {
+                throw .failed(name, error)
+            }
+        }
+        lock.withLock { streamHandlers[name] = raw }
+    }
+
+    /// Convenience for stream commands without arguments.
+    public func registerStream<Sequence: AsyncSequence & Sendable>(
+        _ name: String,
+        _ handler: @escaping @Sendable () async throws -> Sequence
+    ) where Sequence.Element: Encodable & Sendable {
+        registerStream(name) { (_: NoArguments) in try await handler() }
+    }
+
     public var commandNames: [String] {
         lock.withLock { handlers.keys.sorted() }
+    }
+
+    public var streamNames: [String] {
+        lock.withLock { streamHandlers.keys.sorted() }
+    }
+
+    /// Starts stream command `name`; the returned cursor yields its elements.
+    func openStream(_ name: String, arguments: Data) async throws(CommandError) -> any StreamCursor {
+        guard let handler = lock.withLock({ streamHandlers[name] }) else {
+            throw CommandError(code: "unknown_command", message: "No stream command named '\(name)' is registered.")
+        }
+        return try await handler(arguments)
     }
 
     /// Runs a command with JSON arguments and returns its JSON result.

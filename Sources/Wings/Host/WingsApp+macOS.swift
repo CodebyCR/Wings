@@ -46,6 +46,10 @@ public final class WingsApp: NSObject {
     public static let appOrigin = Origin(scheme: scheme, host: "app")
 
     public let commands = CommandRegistry()
+    /// Events the page sends with `wings.emit(name, payload)`: `app.events.listen(name) { (p: T) in … }`.
+    public let events = EventHub()
+    /// Streams the page has open; closed when the page reloads or navigates.
+    let streams = StreamTable()
     public let options: WindowOptions
     /// Secret the bridge script sends with every invoke; new for each app instance.
     private let invokeKey = Dispatcher.makeInvokeKey()
@@ -101,7 +105,9 @@ public final class WingsApp: NSObject {
     }
 
     /// Sends an event to `wings.listen(name, …)` callbacks in the page.
+    /// - Precondition: `event` follows `EventName` (letters, digits, `-/:_`), the same rule as in the page.
     public func emit<Payload: Encodable>(_ event: String, _ payload: Payload) {
+        precondition(EventName.isValid(event), "Invalid event name '\(event)': use only \(EventName.allowedCharacters).")
         guard let webView, let script = try? BridgeMessage.eventScript(event, payload: payload) else { return }
         webView.evaluateJavaScript(script)
     }
@@ -122,6 +128,7 @@ public final class WingsApp: NSObject {
         let opened = OpenedURLs()
         openExternally = { opened.append($0.absoluteString) }
         commands.register(PageTestRunner.openedExternallyCommand) { opened.all }
+        commands.register(PageTestRunner.openStreamsCommand) { [streams] in await streams.openCount }
 
         var started = false
         onLoad = { app in
@@ -169,6 +176,8 @@ public final class WingsApp: NSObject {
         controller.addScriptMessageHandler(
             ScriptHandler(dispatcher: Dispatcher(
                 registry: commands,
+                events: events,
+                streams: streams,
                 allowedOrigins: allowedOrigins,
                 invokeKey: invokeKey
             )),
@@ -184,6 +193,8 @@ public final class WingsApp: NSObject {
         webView.isInspectable = options.developerTools
         navigation.policy = NavigationPolicy(allowedOrigins: allowedOrigins)
         navigation.onFinish = { [unowned self] in self.onLoad?(self) }
+        // A new document (reload, navigation) or a crashed web process can't read its streams anymore.
+        navigation.onPageGone = { [streams] in Task { await streams.cancelAll() } }
         navigation.openExternally = { [unowned self] url in self.openExternally(url) }
         webView.navigationDelegate = navigation
         webView.uiDelegate = navigation
@@ -236,10 +247,19 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 private final class NavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate {
     var policy = NavigationPolicy(allowedOrigins: [])
     var onFinish: (() -> Void)?
+    var onPageGone: (() -> Void)?
     var openExternally: ((URL) -> Void)?
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         onFinish?()
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        onPageGone?()
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        onPageGone?()
     }
 
     func webView(

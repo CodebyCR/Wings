@@ -12,6 +12,22 @@ import Foundation
 
 /// One call from the page, as the host received it.
 public struct InvokeRequest: Sendable, Equatable {
+    /// What the page asks for.
+    public enum Kind: Sendable, Equatable {
+        /// `wings.invoke(command, args)`
+        case invoke
+        /// `wings.emit(event, payload)`: `command` is the event name, `argumentsJSON` the payload.
+        case emit
+        /// First `next()` of `wings.stream(command, args)`.
+        case streamOpen
+        /// Following `next()` calls of an open stream.
+        case streamNext(Int)
+        /// `break`/`return()` in the page, or the iterator was garbage collected.
+        case streamCancel(Int)
+    }
+
+    public var kind: Kind
+    /// Command or stream name; the event name for `.emit`; empty for `.streamNext`/`.streamCancel`.
     public var command: String
     /// JSON text exactly as `JSON.stringify` produced it in the page.
     public var argumentsJSON: String
@@ -21,7 +37,11 @@ public struct InvokeRequest: Sendable, Equatable {
     /// The key the bridge script was given; nil when the sender didn't provide one.
     public var invokeKey: String?
 
-    public init(command: String, argumentsJSON: String = "{}", origin: URL?, isMainFrame: Bool, invokeKey: String?) {
+    public init(
+        _ kind: Kind = .invoke, command: String, argumentsJSON: String = "{}",
+        origin: URL?, isMainFrame: Bool, invokeKey: String?
+    ) {
+        self.kind = kind
         self.command = command
         self.argumentsJSON = argumentsJSON
         self.origin = origin
@@ -30,11 +50,31 @@ public struct InvokeRequest: Sendable, Equatable {
     }
 
     /// Builds a request from the message body the bridge script posts:
-    /// `{ command, arguments, key }`. Returns nil if `command` is missing.
+    /// `{ kind?, command, arguments, stream?, key }`. Returns nil for malformed bodies.
     public init?(body: Any, origin: URL?, isMainFrame: Bool) {
-        guard let body = body as? [String: Any], let command = body["command"] as? String else { return nil }
+        guard let body = body as? [String: Any] else { return nil }
+        let stream = (body["stream"] as? NSNumber).map(\.intValue)
+        let kind: Kind
+        switch body["kind"] as? String ?? "invoke" {
+        case "invoke": kind = .invoke
+        case "emit": kind = .emit
+        case "stream.open": kind = .streamOpen
+        case "stream.next":
+            guard let stream else { return nil }
+            kind = .streamNext(stream)
+        case "stream.cancel":
+            guard let stream else { return nil }
+            kind = .streamCancel(stream)
+        default: return nil
+        }
+        let command = body["command"] as? String
+        switch kind {
+        case .invoke, .emit, .streamOpen: guard command != nil else { return nil }
+        case .streamNext, .streamCancel: break
+        }
         self.init(
-            command: command,
+            kind,
+            command: command ?? "",
             argumentsJSON: body["arguments"] as? String ?? "{}",
             origin: origin,
             isMainFrame: isMainFrame,
@@ -67,14 +107,21 @@ public struct Origin: Sendable, Hashable, CustomStringConvertible {
     }
 }
 
-/// Checks an `InvokeRequest` and runs the command if it passes.
+/// Checks an `InvokeRequest` and runs it if it passes: a command, an event or a stream step.
 public struct Dispatcher: Sendable {
     public let registry: CommandRegistry
+    public let events: EventHub
+    public let streams: StreamTable
     public let allowedOrigins: Set<Origin>
     public let invokeKey: String
 
-    public init(registry: CommandRegistry, allowedOrigins: Set<Origin>, invokeKey: String) {
+    public init(
+        registry: CommandRegistry, events: EventHub = EventHub(), streams: StreamTable = StreamTable(),
+        allowedOrigins: Set<Origin>, invokeKey: String
+    ) {
         self.registry = registry
+        self.events = events
+        self.streams = streams
         self.allowedOrigins = allowedOrigins
         self.invokeKey = invokeKey
     }
@@ -105,9 +152,30 @@ public struct Dispatcher: Sendable {
         if let refusal = check(request) {
             return BridgeMessage.errorReply(refusal)
         }
-        return await BridgeMessage.reply(
-            command: request.command, argumentsJSON: request.argumentsJSON, registry: registry
-        )
+        let arguments = Data(request.argumentsJSON.utf8)
+        do {
+            switch request.kind {
+            case .invoke:
+                return BridgeMessage.okReply(try await registry.invoke(request.command, arguments: arguments))
+            case .emit:
+                try await events.deliver(request.command, payloadJSON: request.argumentsJSON)
+                return BridgeMessage.okReply(Data("null".utf8))
+            case .streamOpen:
+                let cursor = try await registry.openStream(request.command, arguments: arguments)
+                let id = try await streams.open(cursor)
+                return BridgeMessage.okReply(Data(#"{"id":\#(id)}"#.utf8))
+            case .streamNext(let id):
+                guard let element = try await streams.next(id) else {
+                    return BridgeMessage.okReply(Data(#"{"done":true}"#.utf8))
+                }
+                return BridgeMessage.okReply(Data(#"{"done":false,"value":"#.utf8) + element + Data("}".utf8))
+            case .streamCancel(let id):
+                await streams.cancel(id)
+                return BridgeMessage.okReply(Data("null".utf8))
+            }
+        } catch {
+            return BridgeMessage.errorReply(error)
+        }
     }
 
     private func constantTimeEquals(_ lhs: String, _ rhs: String) -> Bool {

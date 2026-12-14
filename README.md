@@ -14,22 +14,30 @@ struct Greet: Codable, Sendable { var name: String }
 app.commands.register("greet") { (args: Greet) in "Hello \(args.name)" }
 
 app.emit("tick", Date.now.description)   // Swift → JS event
+app.events.listen("saved") { (doc: Doc) in … }   // JS → Swift event
+app.commands.registerStream("progress") { (job: Job) in someAsyncSequence }   // AsyncSequence → JS
 app.run()
 ```
 
 ```js
 const text = await wings.invoke("greet", { name: "Chris" });   // JS → Swift, typed via Codable
 wings.listen("tick", (time) => console.log(time));             // events from Swift
+await wings.emit("saved", { id: 1 });                          // events to Swift
+for await (const step of wings.stream("progress", { id: 1 })) { … }   // break cancels it in Swift
 ```
+
+Event names use `A-Za-z0-9-/:_` (checked the same way in Swift and JS). Streams are pull based:
+each `next()` fetches one element, so Swift never buffers for a slow page; leaving the loop, dropping
+the iterator or reloading the page cancels the sequence (`onTermination` runs).
 
 ## Status
 
 Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 
 - [x] Typed commands (`Codable` in/out, async, errors as `{ code, message }`)
-- [x] Events from Swift to JS
+- [x] Events in both directions, streams (`AsyncSequence` → `for await`) with cancellation
 - [x] `wings://app/` scheme serving the frontend folder (path traversal blocked, `application/wasm` MIME type)
-- [x] Web Inspector toggle, self-test mode in the demo
+- [x] Web Inspector toggle, dev mode (Vite, hot reload), page tests in the real webview, CI
 - [ ] `@Command` macro instead of closures, generated TypeScript types
 - [ ] Capabilities: per-window allowlist of commands
 - [ ] Swift→Wasm frontend template (ElementaryUI / JavaScriptKit)
@@ -40,7 +48,7 @@ Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 
 | Path | What |
 |---|---|
-| `Sources/Wings/Bridge` | Platform-independent core: `CommandRegistry`, wire format, `wings-bridge.js` |
+| `Sources/Wings/Bridge` | Platform-independent core: `CommandRegistry`, `Dispatcher`, `EventHub`, `StreamTable`, wire format, `wings-bridge.js` |
 | `Sources/Wings/Host` | Hosts: `AssetResolver` (shared), `WingsApp+macOS` (AppKit + WKWebView) |
 | `Sources/WingsDemo` | Demo app with a plain HTML frontend |
 

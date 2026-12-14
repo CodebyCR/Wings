@@ -19,3 +19,14 @@ $("missing").addEventListener("click", async () => {
 });
 
 wings.listen("tick", (time) => { $("clock").textContent = time; });
+
+wings.listen("pong", (pong) => { $("pong").textContent = `${pong.message} (${pong.count})`; });
+$("ping").addEventListener("click", () => wings.emit("ping", { message: "hello swift", count: 1 }));
+
+$("countdown").addEventListener("click", async () => {
+  $("count").textContent = "";
+  for await (const number of wings.stream("countdown", { from: 5, intervalMs: 400 })) {
+    $("count").textContent += `${number} `;
+  }
+  $("count").textContent += "🚀";
+});

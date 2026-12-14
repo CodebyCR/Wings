@@ -27,6 +27,8 @@ public enum PageTestRunner {
     public static let resultMarker = "WINGS_PAGE_RESULT "
     /// Command the host registers in a spec process for `host.openedExternally()`.
     public static let openedExternallyCommand = "__wings_test_openedExternally"
+    /// Command the host registers in a spec process for `host.openStreams()`.
+    public static let openStreamsCommand = "__wings_test_openStreams"
 
     // MARK: Model
 
