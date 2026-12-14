@@ -85,7 +85,9 @@ JSON/Base64 (docs/BENCHMARKS.md).
 - CLI `wings`: `new`, `dev`, `build` → **erledigt (#13):** `new` mit JS- oder Swift-Vorlage (ElementaryUI +
   WingsClient), `dev` (Live Reload, bei Swift-Frontends Wasm-Neubau in ≈3 s), `types`, `build`
 - `.app`-Bundling (Info.plist, Icon, Signieren; Notarisierung später) → **erledigt (#14):** `wings bundle`
-- Mehrere Fenster, Fensteroptionen (Titelleiste, Mindestgröße, Transparenz), Menüs
+- Mehrere Fenster, Fensteroptionen (Titelleiste, Mindestgröße, Transparenz), Menüs → **erledigt (#15)**
+
+**Stand 2026-12-14: M3 erledigt.**
 
 ### M4 – Plattformübergreifend
 - Host-Protokoll aus dem macOS-Host herausziehen

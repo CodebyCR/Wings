@@ -66,6 +66,16 @@ const host = Object.freeze({
   openedExternally: () => wings.invoke("__wings_test_openedExternally"),
   /** Number of streams Swift still holds open for this page. */
   openStreams: () => wings.invoke("__wings_test_openStreams"),
+  /** Open windows: label, title, url, size, minimum size, title bar, opacity, key. */
+  windows: () => wings.invoke("__wings_test_windows"),
+  /** Runs `script` (body of an async function, should return a string) in another window's page. */
+  evaluateIn: (label, script) => wings.invoke("__wings_test_evaluateIn", { label, script }),
+  /** Makes a window key (menu events go to the key window). */
+  focus: (label) => wings.invoke("__wings_test_focus", { label }),
+  /** The menu bar: [{ title, items: [{ title, key, modifiers }] }]. */
+  menus: () => wings.invoke("__wings_test_menus"),
+  /** Performs a menu item like a click: "Menu/Item". */
+  performMenu: (path) => wings.invoke("__wings_test_performMenu", { path }),
 });
 
 /*__WINGS_SPEC__*/

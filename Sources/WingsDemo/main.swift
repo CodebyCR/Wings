@@ -66,6 +66,25 @@ func grayscalePNG(_ data: Data, maxSize: Int) throws -> BinaryPayload {
     return BinaryPayload(output as Data, contentType: "image/png")
 }
 
+/// Arguments of the demo's `openWindow` command (a thin layer over `app.openWindow`).
+struct OpenWindowArguments: Codable, Sendable {
+    var label: String?
+    var path: String
+    var title: String
+    var width: Double?
+    var height: Double?
+    var minWidth: Double?
+    var minHeight: Double?
+    /// "standard", "transparent" or "hidden".
+    var titleBar: String?
+    var transparent: Bool?
+}
+
+struct WindowMessage: Codable, Sendable {
+    var label: String
+    var message: String
+}
+
 /// Yields `value()` every `interval` until the page stops iterating.
 func every<Value: Sendable>(_ interval: Duration, _ value: @escaping @Sendable () -> Value) -> AsyncStream<Value> {
     AsyncStream { continuation in
@@ -141,6 +160,42 @@ MainActor.assumeIsolated {
     app.commands.registerStream("clock") {
         every(.milliseconds(100)) { Date.now.formatted(date: .omitted, time: .standard) }
     }
+
+    // Windows: open, close, and send an event to one window only.
+    app.commands.register("openWindow") { @MainActor (arguments: OpenWindowArguments) -> String? in
+        let titleBar: WindowOptions.TitleBar = switch arguments.titleBar {
+        case "transparent": .transparent
+        case "hidden": .hidden
+        default: .standard
+        }
+        let options = WindowOptions(
+            title: arguments.title, width: arguments.width ?? 480, height: arguments.height ?? 320,
+            minWidth: arguments.minWidth, minHeight: arguments.minHeight, titleBar: titleBar,
+            transparent: arguments.transparent ?? false
+        )
+        return app.openWindow(arguments.label, options: options, path: arguments.path)?.label
+    }
+    app.commands.register("closeWindow") { @MainActor (arguments: WindowMessage) -> Bool in
+        guard let window = app.window(arguments.label) else { return false }
+        window.close()
+        return true
+    }
+    app.commands.register("pingWindow") { @MainActor (arguments: WindowMessage) -> Bool in
+        guard let window = app.window(arguments.label) else { return false }
+        window.emit("ping-window", arguments.message)
+        return true
+    }
+
+    // Menus: an item that sends an event to the key window's page, and one that runs Swift code.
+    app.menus = [
+        AppMenu("Demo", [
+            .emit("Say Hello", shortcut: "cmd+shift+h", event: "menu:hello"),
+            .separator,
+            .action("Open Second Window", shortcut: "cmd+shift+n") {
+                app.openWindow("second", options: WindowOptions(title: "Second window", width: 420, height: 300), path: "/second.html")
+            },
+        ])
+    ]
 
     // Swift → JS: a clock event every second.
     Task { @MainActor in
