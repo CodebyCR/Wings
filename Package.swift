@@ -13,7 +13,9 @@ let package = Package(
         .library(name: "WingsAPI", targets: ["WingsAPI"]),
         .executable(name: "WingsDemo", targets: ["WingsDemo"]),
         // wings.d.ts from a shared module's sources (@WingsAPI protocols, WingsEvent types).
-        .executable(name: "wings-typegen", targets: ["wings-typegen"])
+        .executable(name: "wings-typegen", targets: ["wings-typegen"]),
+        // The `wings` command line: new, dev, types, build.
+        .executable(name: "wings", targets: ["WingsCommandLine"])
     ],
     // Only for the @WingsAPI macro; the same range as ElementaryUI and JavaScriptKit, so a Swift
     // frontend resolves one version. Host builds use SwiftPM's prebuilt swift-syntax.
@@ -40,6 +42,15 @@ let package = Package(
         ),
         .executableTarget(name: "wings-typegen", dependencies: ["WingsTypeGen"]),
         .target(
+            name: "WingsCLI",
+            dependencies: ["WingsTypeGen"],
+            // Copies of JavaScript/wings-mocks.* for new projects (WingsCLITests checks they match).
+            resources: [.copy("Resources/wings-mocks.js"), .copy("Resources/wings-mocks.d.ts")]
+        ),
+        // Target name differs from the product: "wings" would clash with Sources/Wings on
+        // case-insensitive file systems (macOS default).
+        .executableTarget(name: "WingsCommandLine", dependencies: ["WingsCLI"]),
+        .target(
             name: "Wings",
             dependencies: ["WingsShared"],
             resources: [.copy("Bridge/wings-bridge.js"), .copy("Testing/page-test-harness.js")]
@@ -51,6 +62,7 @@ let package = Package(
         ),
         .testTarget(name: "WingsTests", dependencies: ["Wings", "WingsAPI"]),
         .testTarget(name: "WingsTypeGenTests", dependencies: ["WingsTypeGen"]),
+        .testTarget(name: "WingsCLITests", dependencies: ["WingsCLI"]),
         .testTarget(
             name: "WingsAPIMacrosTests",
             dependencies: [

@@ -103,6 +103,13 @@ der echten JS-Engine, Rundreise über `JSValueDecoder`) als Wasm unter Node aus.
 `TypedAPITests`. Ende-zu-Ende: Specs des ElementaryCounter-Beispiels (Fehlercode, Reihenfolge, typisierte
 Rückgabe, Host-Event per `Wings.events`).
 
+## CLI (#13)
+`WingsCLITests` (Namen, Vorlage ohne offene Platzhalter, GitHub-/Pfad-Abhängigkeit, Mocks-Kopie = Original,
+`wings.json`, `types` schreibt nur bei Änderungen) und `Scripts/test-cli.sh` (Workflow `cli.yml`): frisches
+Projekt aus der Vorlage → Build → Seiten-Specs in der Webview → `tsc` über `app.js` → Node-Tests ohne Host →
+`wings types` aktuell → `wings build` (in CI übersprungen). Der Seiten-Testläufer wartet seit #13 auf
+`document.readyState === "complete"`.
+
 ## Frontend-Tests ohne Host (M3, #26)
 `JavaScript/wings-mocks.js` nach Tauris `mockIPC`: `mockInvoke(handler)`, `mockEvents()`, `emitFromHost()`,
 `clearMocks()`. Tests (`cd JavaScript && npm test`, in CI): Verhalten der Mocks inkl. Parität mit der echten

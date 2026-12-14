@@ -1,5 +1,12 @@
 // Wraps a page spec (Tests/PageSpecs/*.js). Runs as the body of an async function in the page
 // (`callAsyncJavaScript`), so the spec can use `await` at the top level. Not subject to the CSP.
+
+// WebKit's didFinish can arrive while the document is still "interactive", before module scripts
+// (the app's own code) have run. Specs start once the page has fully loaded.
+if (document.readyState !== "complete") {
+  await new Promise((resolve) => window.addEventListener("load", resolve, { once: true }));
+}
+
 const __wingsTests = [];
 
 /**
