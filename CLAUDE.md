@@ -139,6 +139,9 @@ Noch kein Swift SDK für Wasm installiert (Aufgabe in M2).
 
 ## Konventionen
 
-- Code, Kommentare, README: Englisch. Commits, Roadmap, Karten/Issues: Deutsch.
+- Code, Kommentare, README, **Commit-Messages und PRs (Titel, Beschreibung, Kommentare): Englisch, ausnahmslos.**
+  Roadmap, Doku unter `docs/`, Karten/Issues: Deutsch.
+- Auffälligkeiten (Eigenheiten, ungetestete Stellen, Risiken, offene Fragen) sofort als Backlog-Karte
+  „Auffälligkeit: …“ auf dem Board festhalten (Beobachtung / Wo / Vorschlag).
 - Swift Testing (`@Test`, `#expect`), keine XCTest.
 - Jede Änderung an Brücke, Schema oder Sicherheit: Unit-Test **und** ein Fall im Seiten-Testläufer.
