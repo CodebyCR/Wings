@@ -1,15 +1,16 @@
 // The ElementaryUI counter (Swift → WebAssembly) in the Wings webview, talking to the Swift host
 // through WingsClient with the shared types from ../Shared (#7, #8, #9).
 
-const ready = () => eventually(() => document.documentElement.dataset.wasmReady !== undefined, { timeout: 10000 });
+const ready = () => eventually(() => document.documentElement.dataset.ready !== undefined, { timeout: 10000 });
+const swift = !document.title.includes("JavaScript variant"); // the same specs check the JS variant (#10)
 const text = (id) => document.getElementById(id)?.textContent;
 const click = (id, times = 1) => { for (let i = 0; i < times; i++) document.getElementById(id).click(); };
 
-test("loads the Swift frontend from wings://app", async () => {
+test("loads the frontend from wings://app", async () => {
   await ready();
   expect("origin", location.origin, "wings://app");
   expect("initial text", await eventually(() => text("count")), "Count: 0");
-  return { wasmStartMs: Number(document.documentElement.dataset.wasmReady) };
+  return { readyMs: Number(document.documentElement.dataset.ready), frontend: swift ? "swift" : "js" };
 });
 
 test("a reset with nothing to reset shows the host's error code", async () => {

@@ -3,5 +3,8 @@
 import { init } from "./app/index.js";
 
 const started = performance.now();
+document.documentElement.dataset.moduleStart = String(Math.round(started));
 await init();
-document.documentElement.dataset.wasmReady = String(Math.round(performance.now() - started));
+// Milliseconds since navigation start until the Swift app is mounted (same metric as WebJS/app.js).
+document.documentElement.dataset.ready = String(Math.round(performance.now()));
+document.documentElement.dataset.wasmInitMs = String(Math.round(performance.now() - started));
