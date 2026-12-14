@@ -70,11 +70,13 @@ for (const { name, fn, timeout, skip } of __wingsTests) {
   }
   const start = performance.now();
   try {
-    await Promise.race([
+    const value = await Promise.race([
       fn(),
       new Promise((_, reject) => setTimeout(() => reject(new Error(`timed out after ${timeout} ms`)), timeout)),
     ]);
-    __wingsResults.push({ name, ok: true, ms: Math.round(performance.now() - start) });
+    // A test may return a value (e.g. measurements); it shows up in the report as `result`.
+    const result = value === undefined ? undefined : JSON.stringify(value);
+    __wingsResults.push({ name, ok: true, ms: Math.round(performance.now() - start), result });
   } catch (error) {
     const message = error instanceof Error ? error.message : JSON.stringify(error);
     __wingsResults.push({ name, ok: false, error: message, ms: Math.round(performance.now() - start) });

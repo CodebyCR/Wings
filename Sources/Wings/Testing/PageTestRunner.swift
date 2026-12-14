@@ -39,13 +39,18 @@ public enum PageTestRunner {
         public var ms: Int?
         /// Why the test didn't run (`test(name, fn, { skip: "reason" })`); counts as neither passed nor failed.
         public var skipped: String?
+        /// What the test function returned, as JSON (e.g. measurements).
+        public var result: String?
 
-        public init(name: String, ok: Bool, error: String? = nil, ms: Int? = nil, skipped: String? = nil) {
+        public init(
+            name: String, ok: Bool, error: String? = nil, ms: Int? = nil, skipped: String? = nil, result: String? = nil
+        ) {
             self.name = name
             self.ok = ok
             self.error = error
             self.ms = ms
             self.skipped = skipped
+            self.result = result
         }
     }
 
@@ -205,6 +210,7 @@ public enum PageTestRunner {
                 lines.append("    ↷ \(test.name) – skipped: \(reason)")
             } else {
                 lines.append("    \(test.ok ? "✔" : "✘") \(test.name)" + (test.error.map { " – \($0)" } ?? ""))
+                if let result = test.result { lines.append("        → \(result)") }
             }
         }
         if let error = spec.error { lines.append("    ✘ \(error)") }

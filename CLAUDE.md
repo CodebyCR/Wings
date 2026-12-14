@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #4** (#22, #1, #23, #24, #5, #2, #3 erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: M2, #6** (M1 komplett erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -36,7 +36,7 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 
 | Pfad | Inhalt | Regel |
 |---|---|---|
-| `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `NavigationPolicy` + `ContentSecurityPolicy`, `DevServer` (Dev-Modus), `EventHub` (Events JS → Swift), `StreamTable` (Streams), `BridgeMessage` (Wire-Format), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
+| `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `NavigationPolicy` + `ContentSecurityPolicy`, `DevServer` (Dev-Modus), `EventHub` (Events JS → Swift), `StreamTable` (Streams), `BinaryIPC` (`wings://ipc`), `BridgeMessage` (Wire-Format), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
 | `Sources/Wings/Host` | `AssetResolver` (geteilt), `WingsApp+macOS` (AppKit + WKWebView) | je Plattform ein Host |
 | `Sources/Wings/Testing` | `PageTestRunner` + `page-test-harness.js` (Seiten-Testläufer) | nur Foundation |
 | `Sources/WingsDemo` | Demo-App, Frontend in `Frontend/` | |
@@ -57,6 +57,13 @@ Streams: `registerStream` liefert eine `AsyncSequence`; `wings.stream()` ist ein
 (Iterator ohne Abschluss eingesammelt) oder neues Dokument (`didCommit`, Web-Prozess beendet → `cancelAll`).
 Gleichzeitige `next()` auf einen Stream: JS reiht sie ein, Swift lehnt sie ab (`stream_busy`) statt zu racen.
 Höchstens 256 offene Streams pro Seite (`too_many_streams`).
+Binär: `registerBinary` ↔ `wings.invokeBinary(name, body, args)` → `fetch("wings://ipc/<name>", POST)`.
+Cross-Origin (Seite auf `wings://app` oder Dev-Server) → CORS: `BinaryIPC.respond` beantwortet Preflights und
+setzt `Access-Control-Allow-Origin` nur für erlaubte Herkünfte; Schlüssel im Header `X-Wings-Key`, Argumente
+in `X-Wings-Arguments` (URI-kodiert, Header müssen Latin-1 sein). Fehler: JSON `{code,message}`, Status
+400/403/404/405/500, Header `X-Wings-Error`. CSP: `connect-src 'self' wings://ipc`. Kein Frame-Check möglich
+(Scheme-Handler kennt den Frame nicht) – Schutz über Herkunft + Schlüssel (der nur im Hauptframe-Closure liegt).
+Messung: docs/BENCHMARKS.md.
 Invoke-Key: pro `WingsApp` zufällig (256 Bit), ins Bridge-Script eingesetzt (`__WINGS_INVOKE_KEY__`), bleibt
 in dessen Closure. Abgelehnte Aufrufe: `forbidden_frame`, `forbidden_origin`, `invalid_invoke_key` – geprüft
 **vor** der Command-Suche, damit fremde Seiten nicht erfahren, welche Commands es gibt.
@@ -124,6 +131,9 @@ Noch kein Swift SDK für Wasm installiert (Aufgabe in M2).
   SwiftPM-Ressourcen. Deshalb `cacheDir` in `vite.config.js`.
 - Synthetisiertes `Decodable` ignoriert Standardwerte (`var x: Int = 200` → fehlt der Schlüssel, scheitert
   das Dekodieren). Optionale Argumente als Optional deklarieren.
+- WebKit reicht **Blob-Bodies** an eigene Schemes nicht weiter (`httpBody` und Stream leer, egal wie groß);
+  ArrayBuffer/typed arrays/Strings kommen an (64 MB getestet). `invokeBinary` wandelt Blobs daher vorher um.
+- `performance.now()` ist in WebKit auf 1 ms gerundet: für Messungen Serien von Aufrufen timen.
 - Payloads gehen als JSON-String über die Brücke (`arguments` ist ein String), damit Swift exakt das
   dekodiert, was `JSON.stringify` erzeugt hat, statt WebKits Objekt-Bridging.
 

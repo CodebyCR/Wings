@@ -45,6 +45,9 @@ Reihenfolge innerhalb von M1 (Abhängigkeiten zuerst):
 7. #3 Events JS → Swift und Streams
 8. #4 Binärdaten über `wings://ipc/`
 
+**Stand 2026-12-14: M1 erledigt.** Ergebnis der Messung zu #4: binär ab ~256 KB 7–17× schneller als
+JSON/Base64 (docs/BENCHMARKS.md).
+
 ### M2 – Swift-Frontend mit WebAssembly
 - Swift SDK für Wasm einrichten, Toolchain-Versionen festhalten
 - Vorlage: ElementaryUI-Frontend, das in den Frontend-Ordner gebaut wird

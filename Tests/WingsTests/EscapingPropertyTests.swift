@@ -114,7 +114,7 @@ struct EscapingPropertyTests {
             #expect(Array(sent.unicodeScalars) == Array(key.unicodeScalars),
                     "seed \(Self.seed), case \(index): \(key.debugDescription)")
             // Page code must not be able to read it.
-            #expect(try context.run("Object.keys(window.wings).join()", case: index).toString() == "invoke,stream,emit,listen,_emit")
+            #expect(try context.run("Object.keys(window.wings).join()", case: index).toString() == "invoke,invokeBinary,stream,emit,listen,_emit")
         }
     }
 

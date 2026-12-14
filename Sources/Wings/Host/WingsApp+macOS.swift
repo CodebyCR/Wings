@@ -185,7 +185,10 @@ public final class WingsApp: NSObject {
         )
         configuration.userContentController = controller
         configuration.setURLSchemeHandler(
-            SchemeHandler(assets: assets, host: Self.appOrigin.host, contentSecurityPolicy: options.contentSecurityPolicy),
+            SchemeHandler(
+                assets: assets, host: Self.appOrigin.host, contentSecurityPolicy: options.contentSecurityPolicy,
+                ipc: .init(registry: commands, allowedOrigins: allowedOrigins, invokeKey: invokeKey)
+            ),
             forURLScheme: Self.scheme
         )
 
@@ -333,22 +336,38 @@ private final class ScriptHandler: NSObject, WKScriptMessageHandlerWithReply {
     }
 }
 
-/// Serves `wings://app/<path>` from the frontend folder, with the app's CSP.
-/// Other hosts on the scheme (`wings://evil/`) get a 404, so they never become a second origin.
+/// Serves `wings://app/<path>` from the frontend folder, with the app's CSP, and binary commands on
+/// `wings://ipc/<command>` (see `BinaryIPC`). Other hosts (`wings://evil/`) get a 404, so they never
+/// become a second origin.
+@MainActor
 private final class SchemeHandler: NSObject, WKURLSchemeHandler {
+    struct IPC {
+        let registry: CommandRegistry
+        let allowedOrigins: Set<Origin>
+        let invokeKey: String
+    }
+
     let assets: AssetResolver
     let host: String
     let contentSecurityPolicy: String?
+    let ipc: IPC
+    /// Tasks WebKit stopped (page gone, fetch aborted); answering them would raise an exception.
+    private var stopped: Set<ObjectIdentifier> = []
 
-    init(assets: AssetResolver, host: String, contentSecurityPolicy: String?) {
+    init(assets: AssetResolver, host: String, contentSecurityPolicy: String?, ipc: IPC) {
         self.assets = assets
         self.host = host
         self.contentSecurityPolicy = contentSecurityPolicy
+        self.ipc = ipc
     }
 
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         guard let url = task.request.url else {
             task.didFailWithError(URLError(.badURL))
+            return
+        }
+        if url.host()?.lowercased() == BinaryIPC.host {
+            handleIPC(task, url: url)
             return
         }
         guard url.host()?.lowercased() == host,
@@ -371,6 +390,44 @@ private final class SchemeHandler: NSObject, WKURLSchemeHandler {
         task.didFinish()
     }
 
-    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
+    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {
+        stopped.insert(ObjectIdentifier(task))
+    }
+
+    private func handleIPC(_ task: any WKURLSchemeTask, url: URL) {
+        let request = IPCRequest(
+            method: task.request.httpMethod ?? "GET",
+            url: url,
+            headers: task.request.allHTTPHeaderFields ?? [:],
+            body: task.request.httpBody ?? Self.read(task.request.httpBodyStream)
+        )
+        let ipc = ipc
+        let id = ObjectIdentifier(task)
+        Task {
+            let response = await BinaryIPC.respond(
+                to: request, registry: ipc.registry, allowedOrigins: ipc.allowedOrigins, invokeKey: ipc.invokeKey
+            )
+            guard stopped.remove(id) == nil else { return }
+            let http = HTTPURLResponse(url: url, statusCode: response.status, httpVersion: "HTTP/1.1", headerFields: response.headers)!
+            task.didReceive(http)
+            if !response.body.isEmpty { task.didReceive(response.body) }
+            task.didFinish()
+        }
+    }
+
+    /// WebKit hands larger bodies (Blobs, big buffers) over as a stream instead of `httpBody`.
+    private static func read(_ stream: InputStream?) -> Data {
+        guard let stream else { return Data() }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+        while true {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
+            data.append(buffer, count: count)
+        }
+        return data
+    }
 }
 #endif

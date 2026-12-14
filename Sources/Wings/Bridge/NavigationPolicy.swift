@@ -56,7 +56,7 @@ public enum ContentSecurityPolicy {
         "img-src 'self' data: blob:",
         "font-src 'self' data:",
         "media-src 'self' blob:",
-        "connect-src 'self'",
+        "connect-src 'self' wings://ipc",
         "frame-src 'self'",
         "object-src 'none'",
         "base-uri 'self'",
