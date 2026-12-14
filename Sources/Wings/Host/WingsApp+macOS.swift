@@ -18,11 +18,16 @@ public struct WindowOptions: Sendable {
     /// Enables the Web Inspector (right click → Inspect Element).
     public var developerTools: Bool
     /// Sent as `Content-Security-Policy` with every `wings://app` response; nil sends none.
+    /// Not applied in dev mode: the dev server sends its own headers.
     public var contentSecurityPolicy: String?
+    /// Dev mode: load the frontend from this dev server (e.g. Vite, `http://localhost:5173`) for hot
+    /// reload. Debug builds only; `WINGS_DEV_URL` overrides it. See `DevServer`.
+    public var devServerURL: URL?
 
     public init(
         title: String, width: Double = 900, height: Double = 600, resizable: Bool = true,
-        developerTools: Bool = true, contentSecurityPolicy: String? = ContentSecurityPolicy.default
+        developerTools: Bool = true, contentSecurityPolicy: String? = ContentSecurityPolicy.default,
+        devServerURL: URL? = nil
     ) {
         self.title = title
         self.width = width
@@ -30,6 +35,7 @@ public struct WindowOptions: Sendable {
         self.resizable = resizable
         self.developerTools = developerTools
         self.contentSecurityPolicy = contentSecurityPolicy
+        self.devServerURL = devServerURL
     }
 }
 
@@ -142,6 +148,19 @@ public final class WingsApp: NSObject {
     // MARK: Window
 
     private func openWindow() {
+        var startURL = URL(string: "\(Self.scheme)://app/")!
+        var allowedOrigins: Set<Origin> = [Self.appOrigin]
+        switch DevServer.resolve(configured: options.devServerURL) {
+        case .bundled:
+            break
+        case .devServer(let url):
+            startURL = url
+            if let origin = Origin(url) { allowedOrigins.insert(origin) }
+            print("Wings: dev mode, loading \(url.absoluteString)")
+        case .ignored(let reason):
+            print("Wings: \(reason)")
+        }
+
         let configuration = WKWebViewConfiguration()
         let controller = WKUserContentController()
         controller.addUserScript(WKUserScript(
@@ -150,7 +169,7 @@ public final class WingsApp: NSObject {
         controller.addScriptMessageHandler(
             ScriptHandler(dispatcher: Dispatcher(
                 registry: commands,
-                allowedOrigins: [Self.appOrigin],
+                allowedOrigins: allowedOrigins,
                 invokeKey: invokeKey
             )),
             contentWorld: .page, name: "wings"
@@ -163,7 +182,7 @@ public final class WingsApp: NSObject {
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.isInspectable = options.developerTools
-        navigation.policy = NavigationPolicy(allowedOrigins: [Self.appOrigin])
+        navigation.policy = NavigationPolicy(allowedOrigins: allowedOrigins)
         navigation.onFinish = { [unowned self] in self.onLoad?(self) }
         navigation.openExternally = { [unowned self] url in self.openExternally(url) }
         webView.navigationDelegate = navigation
@@ -182,7 +201,7 @@ public final class WingsApp: NSObject {
         window.makeKeyAndOrderFront(nil)
         self.window = window
 
-        webView.load(URLRequest(url: URL(string: "\(Self.scheme)://app/")!))
+        webView.load(URLRequest(url: startURL))
         NSApp.activate()
     }
 }

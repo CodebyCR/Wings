@@ -51,3 +51,16 @@ swift run WingsDemo                     # opens the demo window
 WINGS_SELFTEST=1 swift run WingsDemo    # page tests: runs Tests/PageSpecs/*.js in the real webview, exit 0 = ok
 swift test
 ```
+
+### Dev mode (hot reload)
+
+Load the frontend from a dev server instead of the bundled folder. The bridge works the same; the
+dev server's origin is allowed in addition to `wings://app`, in debug builds only.
+
+```sh
+cd Tools/demo-dev-server && npm install && npm run dev      # Vite on http://localhost:5173
+WINGS_DEV_URL=http://localhost:5173 swift run WingsDemo     # from the repo root
+```
+
+In code: `WindowOptions(title: "My App", devServerURL: URL(string: "http://localhost:5173"))`;
+`WINGS_DEV_URL` overrides it. Release builds ignore both.
