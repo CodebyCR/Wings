@@ -58,7 +58,7 @@ struct CommandTests {
     @Test func eventScriptEscapesNames() throws {
         let script = try BridgeMessage.eventScript(#"a"b"#, payload: ["x": 1])
         #expect(script == #"window.wings?._emit("a\"b", {"x":1});"#)
-        #expect(BridgeMessage.bridgeScript.contains("window.wings"))
+        #expect(BridgeMessage.bridgeScript(invokeKey: "k").contains("window.wings"))
     }
 }
 

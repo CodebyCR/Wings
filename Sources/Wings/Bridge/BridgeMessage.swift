@@ -18,9 +18,14 @@ public enum BridgeMessage {
             let result = try await registry.invoke(command, arguments: Data(argumentsJSON.utf8))
             return #"{"ok":true,"value":"# + String(decoding: result, as: UTF8.self) + "}"
         } catch {
-            let encoded = (try? JSONEncoder().encode(error)).map { String(decoding: $0, as: UTF8.self) }
-            return #"{"ok":false,"error":"# + (encoded ?? #"{"code":"internal","message":"Encoding failed"}"#) + "}"
+            return errorReply(error)
         }
+    }
+
+    /// `{ "ok": false, "error": { code, message } }` for a refused or failed call.
+    public static func errorReply(_ error: CommandError) -> String {
+        let encoded = (try? JSONEncoder().encode(error)).map { String(decoding: $0, as: UTF8.self) }
+        return #"{"ok":false,"error":"# + (encoded ?? #"{"code":"internal","message":"Encoding failed"}"#) + "}"
     }
 
     /// JavaScript that delivers an event to `wings.listen` callbacks.
@@ -30,8 +35,14 @@ public enum BridgeMessage {
         return "window.wings?._emit(\(name), \(body));"
     }
 
-    /// Source of the bridge script injected at document start.
-    public static var bridgeScript: String {
+    /// Source of the bridge script injected at document start, with the app's invoke key
+    /// filled in. The key stays in the script's closure; page code can't read it.
+    public static func bridgeScript(invokeKey: String) -> String {
+        let key = String(decoding: (try? JSONEncoder().encode(invokeKey)) ?? Data(#""""#.utf8), as: UTF8.self)
+        return bridgeTemplate.replacingOccurrences(of: "__WINGS_INVOKE_KEY__", with: key)
+    }
+
+    static var bridgeTemplate: String {
         guard let url = Bundle.module.url(forResource: "wings-bridge", withExtension: "js"),
               let source = try? String(contentsOf: url, encoding: .utf8)
         else { preconditionFailure("wings-bridge.js missing from the Wings bundle") }

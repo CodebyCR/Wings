@@ -33,6 +33,8 @@ public final class WingsApp: NSObject {
 
     public let commands = CommandRegistry()
     public let options: WindowOptions
+    /// Secret the bridge script sends with every invoke; new for each app instance.
+    private let invokeKey = Dispatcher.makeInvokeKey()
     private let assets: AssetResolver
 
     private var window: NSWindow?
@@ -83,10 +85,15 @@ public final class WingsApp: NSObject {
         let configuration = WKWebViewConfiguration()
         let controller = WKUserContentController()
         controller.addUserScript(WKUserScript(
-            source: BridgeMessage.bridgeScript, injectionTime: .atDocumentStart, forMainFrameOnly: true
+            source: BridgeMessage.bridgeScript(invokeKey: invokeKey), injectionTime: .atDocumentStart, forMainFrameOnly: true
         ))
         controller.addScriptMessageHandler(
-            ScriptHandler(registry: commands), contentWorld: .page, name: "wings"
+            ScriptHandler(dispatcher: Dispatcher(
+                registry: commands,
+                allowedOrigins: [Origin(scheme: Self.scheme, host: "app")],
+                invokeKey: invokeKey
+            )),
+            contentWorld: .page, name: "wings"
         )
         configuration.userContentController = controller
         configuration.setURLSchemeHandler(SchemeHandler(assets: assets), forURLScheme: Self.scheme)
@@ -138,13 +145,14 @@ private final class NavigationDelegate: NSObject, WKNavigationDelegate {
     }
 }
 
-/// Receives `wings.invoke` calls and answers through the reply handler (the JS promise).
+/// Receives `wings.invoke` calls, turns them into an `InvokeRequest` (with the sending frame's
+/// origin) and answers through the reply handler (the JS promise). All checks live in `Dispatcher`.
 @MainActor
 private final class ScriptHandler: NSObject, WKScriptMessageHandlerWithReply {
-    let registry: CommandRegistry
+    let dispatcher: Dispatcher
 
-    init(registry: CommandRegistry) {
-        self.registry = registry
+    init(dispatcher: Dispatcher) {
+        self.dispatcher = dispatcher
     }
 
     func userContentController(
@@ -152,16 +160,26 @@ private final class ScriptHandler: NSObject, WKScriptMessageHandlerWithReply {
         didReceive message: WKScriptMessage,
         replyHandler: @escaping @MainActor (Any?, String?) -> Void
     ) {
-        guard let body = message.body as? [String: Any], let command = body["command"] as? String else {
+        let frame = message.frameInfo
+        guard let request = InvokeRequest(
+            body: message.body, origin: Self.url(of: frame.securityOrigin), isMainFrame: frame.isMainFrame
+        ) else {
             replyHandler(nil, "Malformed wings message")
             return
         }
-        let arguments = body["arguments"] as? String ?? "{}"
-        let registry = registry
+        let dispatcher = dispatcher
         Task {
-            let reply = await BridgeMessage.reply(command: command, argumentsJSON: arguments, registry: registry)
-            replyHandler(reply, nil)
+            replyHandler(await dispatcher.dispatch(request), nil)
         }
+    }
+
+    /// `WKSecurityOrigin` as a URL; port 0 means the scheme's default.
+    private static func url(of origin: WKSecurityOrigin) -> URL? {
+        var components = URLComponents()
+        components.scheme = origin.protocol
+        components.host = origin.host
+        if origin.port != 0 { components.port = origin.port }
+        return components.url
     }
 }
 
