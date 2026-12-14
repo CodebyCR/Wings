@@ -47,7 +47,8 @@ Early prototype, **macOS only** (macOS 15+, Swift 6.2+).
 - [ ] `@Command` macro instead of closures, generated TypeScript types
 - [ ] Capabilities: per-window allowlist of commands
 - [x] Swift SDK for WebAssembly pinned (`.swift-version`), checked in CI
-- [ ] Swift→Wasm frontend template (ElementaryUI / JavaScriptKit)
+- [x] Swift→Wasm frontend example (ElementaryUI / JavaScriptKit), page-tested in CI
+- [ ] Shared `Codable` types between host and Wasm, typed Swift client for commands
 - [ ] Linux host (WebKitGTK), Windows host (WebView2)
 - [ ] Plugins (dialogs, file system, tray), app bundling
 
@@ -78,6 +79,16 @@ Scripts/wasm-check.sh             # builds Examples/WasmProbe for wasm32 and run
 ```
 
 Import `FoundationEssentials`, not `Foundation`, in Wasm code: a hello world is 12 MB instead of 51 MB.
+
+### Example: frontend in Swift (ElementaryUI)
+
+`Examples/ElementaryCounter`: a counter written with [ElementaryUI](https://github.com/elementary-swift/elementary-ui),
+compiled to WebAssembly (Embedded Swift) and served from `wings://app` by a Wings host.
+
+```sh
+Scripts/build-elementary-example.sh                 # Frontend → Host/Sources/ElementaryCounter/Web/app
+cd Examples/ElementaryCounter/Host && swift run     # opens the window
+```
 
 ### Dev mode (hot reload)
 

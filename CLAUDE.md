@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #7** (M1 komplett, #6 erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #8** (M1 komplett, #6, #7 erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -42,7 +42,8 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | `Sources/WingsDemo` | Demo-App, Frontend in `Frontend/` | |
 | `Tools/demo-dev-server` | Vite für das Demo-Frontend (Dev-Modus), `node_modules` ignoriert | Cache in `node_modules/.vite` |
 | `Examples/WasmProbe` | Kleinstes Paket für Swift → Wasm (Codable, async), eigenes `Package.swift` | `Scripts/wasm-check.sh` |
-| `Scripts` | `wasm-check.sh`, `run-wasi.mjs` (WASI-Laufzeit von Node), `wasm-sdk.env` | |
+| `Examples/ElementaryCounter` | `Frontend` (ElementaryUI → Wasm, Embedded-SDK), `Host` (Wings-App, lädt `Web/`), `PageSpecs` | `Web/app/` wird erzeugt, nicht eingecheckt |
+| `Scripts` | `wasm-check.sh`, `run-wasi.mjs` (WASI-Laufzeit von Node), `wasm-sdk.env`, `build-elementary-example.sh` | |
 | `Tests/PageSpecs` | JS-Specs für die echte Webview (gegen WingsDemo) | Helfer siehe docs/TESTING.md |
 
 Ablauf eines Aufrufs: `wings.invoke(name, args)` → `webkit.messageHandlers.wings.postMessage`
@@ -128,6 +129,15 @@ Scripts/wasm-check.sh            # baut Examples/WasmProbe nach Wasm und führt 
 Scripts/wasm-check.sh --install  # vorher Toolchain + SDK installieren (CI-Job `wasm`)
 ```
 
+Swift-Frontend (#7): `Scripts/build-elementary-example.sh` baut `Examples/ElementaryCounter/Frontend` mit
+JavaScriptKits PackageToJS (`swift package --swift-sdk …_wasm-embedded --allow-writing-to-directory <out> js
+-c release --output <out>`) nach `Host/Sources/ElementaryCounter/Web/app`. Den WASI-Shim, den PackageToJS
+per npm-Namen importiert, holt das Skript per `npm pack` nach `app/vendor/` und biegt den Import um (kein
+Bundler, kein CDN, CSP bleibt streng). `Web/main.js` lädt `app/index.js` (kein Inline-Skript wegen CSP).
+Host prüfen: `cd Examples/ElementaryCounter/Host && WINGS_PAGE_TESTS=../PageSpecs swift run`.
+Stand: kalter Build ~3 min (swift-syntax), danach ~1 s; `.wasm` 5,1 MB (1,6 MB gzip) ohne `wasm-opt`;
+Wasm-Start 6 ms.
+
 Größen (ohne Debug-Infos): reine Standardbibliothek 5,7 MB, `FoundationEssentials` 12 MB (3,5 MB gzip),
 `Foundation` 51 MB (18 MB gzip, ICU-Daten), Embedded Swift 44 KB. **Frontends nie mit `import Foundation`.**
 
@@ -149,6 +159,10 @@ Größen (ohne Debug-Infos): reine Standardbibliothek 5,7 MB, `FoundationEssenti
 - WebKit reicht **Blob-Bodies** an eigene Schemes nicht weiter (`httpBody` und Stream leer, egal wie groß);
   ArrayBuffer/typed arrays/Strings kommen an (64 MB getestet). `invokeBinary` wandelt Blobs daher vorher um.
 - `performance.now()` ist in WebKit auf 1 ms gerundet: für Messungen Serien von Aufrufen timen.
+- SwiftPM-Plugins laufen in einer Sandbox und dürfen nur ins Paket (und nach /tmp) schreiben – Ziel außerhalb
+  mit `--allow-writing-to-directory` freigeben.
+- `Package.resolved` ist per `.gitignore` ausgeschlossen; Beispiele mit externen Abhängigkeiten brauchen eine
+  `!`-Ausnahme.
 - Payloads gehen als JSON-String über die Brücke (`arguments` ist ein String), damit Swift exakt das
   dekodiert, was `JSON.stringify` erzeugt hat, statt WebKits Objekt-Bridging.
 
