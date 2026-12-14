@@ -7,6 +7,7 @@
 //
 
 import Foundation
+@_exported import WingsShared
 
 /// Arguments for commands that take none (`wings.invoke("name")`).
 public struct NoArguments: Codable, Sendable {
@@ -77,6 +78,15 @@ public final class CommandRegistry: @unchecked Sendable {
             }
         }
         lock.withLock { handlers[name] = raw }
+    }
+
+    /// Registers a typed command from a shared module: the command value is the argument,
+    /// `Command.Output` the result. `app.commands.register(Greet.self) { greet in … }`
+    public func register<Command: WingsCommand & Decodable>(
+        _ command: Command.Type,
+        _ handler: @escaping @Sendable (Command) async throws -> Command.Output
+    ) where Command.Output: Encodable {
+        register(Command.name) { (arguments: Command) in try await handler(arguments) }
     }
 
     /// Convenience for commands without arguments.

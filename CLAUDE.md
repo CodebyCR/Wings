@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #9** (M1 komplett, #6, #7, #8 erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: #10** (M1 komplett, #6–#9 erledigt)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -36,6 +36,8 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 
 | Pfad | Inhalt | Regel |
 |---|---|---|
+| `Sources/WingsShared` | Protokolle `WingsCommand`/`WingsEvent`, `NoOutput` – gemeinsamer Vertrag Host ↔ Swift-Frontend | keine Abhängigkeiten, Embedded-tauglich |
+| `WingsClient/` | Eigenes Paket fürs Wasm-Frontend: `Wings.invoke/emit/listen/events`, `JSValueEncoder` | volles Wasm-SDK, JavaScriptKit |
 | `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `NavigationPolicy` + `ContentSecurityPolicy`, `DevServer` (Dev-Modus), `EventHub` (Events JS → Swift), `StreamTable` (Streams), `BinaryIPC` (`wings://ipc`), `BridgeMessage` (Wire-Format), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
 | `Sources/Wings/Host` | `AssetResolver` (geteilt), `WingsApp+macOS` (AppKit + WKWebView) | je Plattform ein Host |
 | `Sources/Wings/Testing` | `PageTestRunner` + `page-test-harness.js` (Seiten-Testläufer) | nur Foundation |
@@ -144,8 +146,22 @@ JavaScriptKits PackageToJS (`swift package --swift-sdk …_wasm-embedded --allow
 per npm-Namen importiert, holt das Skript per `npm pack` nach `app/vendor/` und biegt den Import um (kein
 Bundler, kein CDN, CSP bleibt streng). `Web/main.js` lädt `app/index.js` (kein Inline-Skript wegen CSP).
 Host prüfen: `cd Examples/ElementaryCounter/Host && WINGS_PAGE_TESTS=../PageSpecs swift run`.
-Stand: kalter Build ~3 min (swift-syntax), danach ~1 s; `.wasm` 5,1 MB (1,6 MB gzip) ohne `wasm-opt`;
-Wasm-Start 6 ms.
+Stand (volles SDK, ohne `wasm-opt`): `.wasm` 18,5 MB (5,2 MB gzip), Wasm-Start ~75 ms; Embedded wären es
+5,6 MB (1,85 MB gzip) und 6 ms. Kalter Build ~3 min (swift-syntax), danach Sekunden.
+
+**Typisierter Client (#9, Entscheidung 2026-12-14): Frontends bauen mit dem _vollen_ Wasm-SDK.** In Embedded
+startet ein Swift-`Task` nicht (Karte 49); was den Rückweg zu Embedded blockiert, sammelt Karte 50.
+- Vertrag: Typen in einem Shared-Modul erfüllen `WingsCommand` (`Output`, `name`) bzw. `WingsEvent` (`name`).
+- Host: `app.commands.register(Cmd.self) { cmd in … }`, `app.events.listen(Ev.self) { ev in … }`, `app.emit(ev)`.
+- Frontend: `Wings.installEventLoop()` vor allem anderen; `try await Wings.invoke(cmd)` (typed throws
+  `WingsError(code, message)`), `try await Wings.emit(ev)`, `for await ev in Wings.events(Ev.self)`.
+- Werte gehen als JS-Objekte über die Brücke: `JSValueEncoder` (eigener) / `JSValueDecoder` (JavaScriptKit).
+- `JSPromise`/`JSValue` sind nicht `Sendable`: JS-Arbeit nur in `nonisolated`-Funktionen, raus nur `Sendable`.
+- ElementaryUI: Klick-Handler sind synchron → Arbeit in einen `AsyncStream` geben und in `.task { for await … }`
+  abarbeiten (kein `Task {}` im Handler, kein `.task(id:)` für Klicks – das verwirft schnelle Klicks).
+- Client-Tests laufen in Wasm unter Node: `Scripts/test-wings-client.sh` (umgeht npm in der Plugin-Sandbox).
+- `Scripts/build-elementary-example.sh` baut standardmäßig mit dem vollen SDK; Embedded-Probe:
+  `WINGS_WASM_FLAVOR=-embedded Scripts/build-elementary-example.sh`.
 
 **Gemeinsame Typen (#8, Entscheidung 2026-12-14):** Embedded Swift hat kein `Codable` (braucht Existentials).
 Das neue Codable (swiftlang/swift-serialization 0.0.1) läuft in Embedded-Wasm nur im Debug-Build (Compiler-Fehler,

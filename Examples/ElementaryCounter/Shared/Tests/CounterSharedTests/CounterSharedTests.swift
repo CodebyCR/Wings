@@ -2,14 +2,19 @@ import Foundation
 import Testing
 import CounterShared
 
-/// The JSON shape is the contract with the frontend's JavaScript conversion (CounterShared+JS.swift).
+/// Names and JSON shapes are the contract between host and frontend.
 @Suite struct CounterSharedTests {
+    @Test func namesAreStable() {
+        #expect(CounterChanged.name == "counterChanged")
+        #expect(CounterStatsQuery.name == "counterStats")
+        #expect(ResetCounter.name == "resetCounter")
+        #expect(CounterReset.name == "counterReset")
+    }
+
     @Test func wireFormat() throws {
-        let changed = String(decoding: try JSONEncoder().encode(CounterChanged(count: 3)), as: UTF8.self)
-        #expect(changed == #"{"count":3}"#)
+        #expect(String(decoding: try JSONEncoder().encode(CounterChanged(count: 3)), as: UTF8.self) == #"{"count":3}"#)
+        #expect(String(decoding: try JSONEncoder().encode(CounterStatsQuery()), as: UTF8.self) == "{}")
         let stats = try JSONDecoder().decode(CounterStats.self, from: Data(#"{"lastCount":3,"changes":5}"#.utf8))
         #expect(stats == CounterStats(lastCount: 3, changes: 5))
-        #expect(CounterChanged.event == "counterChanged")
-        #expect(CounterStats.command == "counterStats")
     }
 }

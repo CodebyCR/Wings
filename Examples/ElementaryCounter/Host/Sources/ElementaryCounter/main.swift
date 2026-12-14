@@ -16,6 +16,10 @@ actor CounterStore {
     func record(_ change: CounterChanged) {
         stats = CounterStats(lastCount: change.count, changes: stats.changes + 1)
     }
+
+    func reset() {
+        stats = CounterStats()
+    }
 }
 
 let web = Bundle.module.url(forResource: "Web", withExtension: nil)!
@@ -28,9 +32,18 @@ MainActor.assumeIsolated {
     let app = WingsApp(frontend: web, options: WindowOptions(title: "ElementaryUI on Wings", width: 480, height: 360))
     app.commands.register("hostInfo") { ProcessInfo.processInfo.operatingSystemVersionString }
 
-    // Shared types (../Shared): the frontend sends CounterChanged, the host answers with CounterStats.
+    // Typed commands and events from ../Shared; the Swift frontend calls them through WingsClient.
     let store = CounterStore()
-    app.events.listen(CounterChanged.event) { (change: CounterChanged) in await store.record(change) }
-    app.commands.register(CounterStats.command) { await store.stats }
+    app.events.listen(CounterChanged.self) { change in await store.record(change) }
+    app.commands.register(CounterStatsQuery.self) { _ in await store.stats }
+    app.commands.register(ResetCounter.self) { _ in
+        let previous = await store.stats
+        guard previous.changes > 0 else {
+            throw CommandError(code: "nothing_to_reset", message: "The counter hasn't changed since the last reset.")
+        }
+        await store.reset()
+        await app.emit(CounterReset(previousCount: previous.lastCount))
+        return await store.stats
+    }
     app.run()
 }
