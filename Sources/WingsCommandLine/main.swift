@@ -6,6 +6,7 @@
 //   wings build      release build
 //   wings bundle     signed .app in dist/
 
+import CWingsSupport
 import Foundation
 import WingsCLI
 
@@ -29,7 +30,7 @@ func option(_ name: String, in arguments: inout [String]) -> String? {
     return value
 }
 
-setvbuf(stdout, nil, _IOLBF, 0) // keep our lines in order with the app's output (wings dev)
+wings_stdout_line_buffered() // keep our lines in order with the app's output (wings dev)
 
 var arguments = Array(CommandLine.arguments.dropFirst())
 let command = arguments.isEmpty ? "help" : arguments.removeFirst()

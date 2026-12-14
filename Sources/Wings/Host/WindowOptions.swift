@@ -1,20 +1,21 @@
 //
-//  WindowOptions+macOS.swift
+//  WindowOptions.swift
 //  Wings
 //
+//  How a window looks and behaves; each platform maps it to its toolkit.
+//
 
-#if os(macOS)
-import AppKit
-import WebKit
+import Foundation
 
 public struct WindowOptions: Sendable {
     /// How the title bar looks.
     public enum TitleBar: Sendable, Equatable {
         /// The usual title bar.
         case standard
-        /// Title and traffic lights over the page (the page reaches under the bar; leave ~28 px at the top).
+        /// Title and window buttons over the page (the page reaches under the bar; leave ~28 px at the
+        /// top on macOS). Platforms without it show the standard bar.
         case transparent
-        /// Only the traffic lights, over the page; no title text.
+        /// Only the window buttons, over the page; no title text. Platforms without it show the standard bar.
         case hidden
     }
 
@@ -56,34 +57,4 @@ public struct WindowOptions: Sendable {
         self.titleBar = titleBar
         self.transparent = transparent
     }
-
-    var styleMask: NSWindow.StyleMask {
-        var style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable]
-        if resizable { style.insert(.resizable) }
-        if titleBar != .standard { style.insert(.fullSizeContentView) }
-        return style
-    }
-
-    @MainActor
-    func apply(to window: NSWindow, webView: WKWebView) {
-        if minWidth != nil || minHeight != nil {
-            window.contentMinSize = NSSize(width: minWidth ?? 0, height: minHeight ?? 0)
-        }
-        switch titleBar {
-        case .standard:
-            break
-        case .transparent:
-            window.titlebarAppearsTransparent = true
-        case .hidden:
-            window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
-        }
-        if transparent {
-            window.isOpaque = false
-            window.backgroundColor = .clear
-            webView.underPageBackgroundColor = .clear
-            webView.setValue(false, forKey: "drawsBackground")
-        }
-    }
 }
-#endif

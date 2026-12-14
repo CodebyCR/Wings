@@ -2,9 +2,12 @@
 (() => {
   if (window.wings) return;
   const listeners = new Map();
-  const handler = window.webkit?.messageHandlers?.wings;
   // Filled in by the host. Every message carries it; the host refuses messages without it.
   const key = __WINGS_INVOKE_KEY__;
+  // How messages reach the host, filled in by the host: "message" (the webview's own message
+  // handler with a reply, e.g. WKScriptMessage) or "fetch" (POST wings://ipc/). Same format both ways.
+  const transport = __WINGS_TRANSPORT__;
+  const handler = window.webkit?.messageHandlers?.wings;
 
   // Same rule as `EventName` in Swift.
   const validEventName = /^[A-Za-z0-9\-/:_]+$/;
@@ -14,10 +17,32 @@
     }
   };
 
-  /** Sends one message to the host; resolves with `value`, rejects with `{ code, message }`. */
+  // Binary commands always use fetch; messages do with transport "fetch" (see BinaryIPC.swift).
+  const fetchIPC = async (url, init) => {
+    try {
+      return await fetch(url, init);
+    } catch (error) {
+      throw { code: "no_host", message: `Can't reach the Wings host (${error?.message ?? error}).` };
+    }
+  };
+
+  /**
+   * Sends one message to the host; resolves with `value`, rejects with `{ code, message }`.
+   * Over fetch, a plain-text body without custom headers is a "simple" CORS request: no preflight.
+   */
   const send = async (message) => {
-    if (!handler) throw { code: "no_host", message: "Not running inside a Wings host." };
-    const parsed = JSON.parse(await handler.postMessage({ ...message, key }));
+    if (transport === "message") {
+      if (!handler) throw { code: "no_host", message: "Not running inside a Wings host." };
+      const parsed = JSON.parse(await handler.postMessage({ ...message, key }));
+      if (parsed.ok) return parsed.value;
+      throw parsed.error;
+    }
+    const response = await fetchIPC("wings://ipc/", { method: "POST", body: JSON.stringify({ ...message, key }) });
+    if (!response.ok) {
+      if (response.headers.get("X-Wings-Error")) throw await response.json();
+      throw { code: "ipc_failed", message: `wings://ipc answered ${response.status}` };
+    }
+    const parsed = await response.json();
     if (parsed.ok) return parsed.value;
     throw parsed.error;
   };
@@ -39,7 +64,6 @@
      * content type Swift set), rejects with `{ code, message }` like `invoke`.
      */
     async invokeBinary(name, body = new Uint8Array(0), args = {}) {
-      if (!handler) throw { code: "no_host", message: "Not running inside a Wings host." };
       const headers = {
         "X-Wings-Key": key,
         "X-Wings-Arguments": encodeURIComponent(JSON.stringify(args)),
@@ -51,7 +75,7 @@
       } else if (!(typeof body === "string" || body instanceof ArrayBuffer || ArrayBuffer.isView(body))) {
         throw new TypeError("invokeBinary: body must be a Blob, ArrayBuffer, typed array or string");
       }
-      const response = await fetch(`wings://ipc/${encodeURIComponent(name)}`, { method: "POST", body, headers });
+      const response = await fetchIPC(`wings://ipc/${encodeURIComponent(name)}`, { method: "POST", body, headers });
       if (response.ok) return response.blob();
       if (response.headers.get("X-Wings-Error")) throw await response.json();
       throw { code: "ipc_failed", message: `wings://ipc answered ${response.status}` };

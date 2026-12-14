@@ -5,10 +5,7 @@
 //  Run with `swift run WingsDemo`.
 //
 
-import CryptoKit
 import Foundation
-import ImageIO
-import UniformTypeIdentifiers
 import Wings
 
 struct GreetArguments: Codable, Sendable {
@@ -42,29 +39,6 @@ struct Base64Payload: Codable, Sendable {
     var data: String
 }
 
-/// Decodes any image ImageIO knows, scales it down and returns a grayscale PNG.
-func grayscalePNG(_ data: Data, maxSize: Int) throws -> BinaryPayload {
-    guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-          let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-              kCGImageSourceCreateThumbnailFromImageAlways: true,
-              kCGImageSourceThumbnailMaxPixelSize: maxSize,
-          ] as CFDictionary),
-          let context = CGContext(
-              data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
-              space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
-          )
-    else { throw CommandError(code: "not_an_image", message: "The bytes are not an image ImageIO can read.") }
-    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-    let output = NSMutableData()
-    guard let gray = context.makeImage(),
-          let destination = CGImageDestinationCreateWithData(output, UTType.png.identifier as CFString, 1, nil)
-    else { throw CommandError(code: "encoding_failed", message: "Couldn't encode the PNG.") }
-    CGImageDestinationAddImage(destination, gray, nil)
-    guard CGImageDestinationFinalize(destination) else {
-        throw CommandError(code: "encoding_failed", message: "Couldn't encode the PNG.")
-    }
-    return BinaryPayload(output as Data, contentType: "image/png")
-}
 
 /// Arguments of the demo's `openWindow` command (a thin layer over `app.openWindow`).
 struct OpenWindowArguments: Codable, Sendable {
@@ -146,12 +120,7 @@ MainActor.assumeIsolated {
 
     // Binary commands: raw bytes over wings://ipc (`wings.invokeBinary(name, blob, args)`).
     app.commands.registerBinary("echoBytes") { (body: BinaryPayload) in body }
-    app.commands.registerBinary("sha256") { (body: BinaryPayload) in
-        BinaryPayload(Data(SHA256.hash(data: body.data)), contentType: "application/octet-stream")
-    }
-    app.commands.registerBinary("grayscale") { (arguments: ImageArguments, body: BinaryPayload) in
-        try grayscalePNG(body.data, maxSize: arguments.maxSize ?? 512)
-    }
+    registerAppleFrameworkCommands(on: app) // sha256, grayscale
 
     // The same echo through the JSON bridge with Base64, to compare (Tests/PageBenchmarks).
     app.commands.register("echoBase64") { (payload: Base64Payload) in payload }

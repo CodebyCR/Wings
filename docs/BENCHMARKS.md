@@ -26,6 +26,30 @@ Kleine Aufrufe: `invoke` 0,064 ms, `invokeBinary` 0,12 ms (fetch + CORS kosten e
 **Folgerung:** Unter ~16 KB ist es egal; ab einigen hundert KB `invokeBinary` verwenden, für
 gewöhnliche Commands mit kleinen Daten bleibt `invoke` schneller. 64 MB in einem Aufruf getestet.
 
+## Bridge-Transport: Message-Handler gegen fetch (#16)
+
+Kleine Aufrufe, Seite → Swift → Seite, gleiche Arbeit auf beiden Wegen (Herkunfts- und Key-Prüfung im
+`Dispatcher`). Median aus 5 Serien à 1.000 Aufrufen, drei Läufe; parallel: 5.000 gleichzeitige Aufrufe.
+
+```sh
+WINGS_PAGE_TESTS=Tests/PageBenchmarks/transport.js swift run -c release WingsDemo
+```
+
+Stand 2026-12-14 – Apple M4, macOS 27.2, Release-Build:
+
+| | Message-Handler (`.message`) | fetch `wings://ipc/` (`.fetch`) |
+|---|---|---|
+| ein Aufruf nach dem anderen | 0,067–0,070 ms | 0,12–0,15 ms |
+| parallel | 119.000–132.000/s | ~21.000/s |
+| `emit` (geordnet, 5.000 gleichzeitig) | ~44.000/s | ~14.400/s |
+
+Zum Vergleich kostet ein `fetch` einer statischen Datei der eigenen Herkunft 0,115 ms. Die Untergrenze liegt also
+im Custom-Scheme-Weg von WebKit, der CORS-Anteil ist klein (~0,03 ms; dank „simple request“ ohne Preflight).
+
+**Folgerung:** Auf macOS bleibt `.message` Standard, `.fetch` ist der Weg für Webviews ohne Nachricht-mit-Antwort
+oder ohne Frame-Herkunft (WebView2, ggf. WebKitGTK). Für normale Apps sind beide schnell genug; der Unterschied
+zählt erst bei Tausenden Aufrufen oder Events pro Sekunde.
+
 ## Swift→Wasm gegen JavaScript: trägt das Swift-Frontend? (#10)
 
 Derselbe Zähler (ElementaryCounter) in drei Varianten. Swift-Varianten mit `wasm-opt` (binaryen 134),

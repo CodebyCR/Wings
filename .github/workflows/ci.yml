@@ -67,6 +67,14 @@ jobs:
           WINGS_PAGE_TIMEOUT: "60"
         run: swift run WingsDemo
 
+      # The same specs over the fetch transport (POST wings://ipc/), the path Linux and Windows use.
+      - name: Page tests (fetch transport)
+        env:
+          WINGS_SELFTEST: "1"
+          WINGS_TRANSPORT: fetch
+          WINGS_PAGE_TIMEOUT: "60"
+        run: swift run WingsDemo
+
       - name: Upload page test report
         if: always()
         uses: actions/upload-artifact@v4

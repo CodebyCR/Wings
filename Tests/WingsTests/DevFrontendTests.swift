@@ -72,10 +72,14 @@ struct DevFrontendTests {
         let parent = folder.deletingLastPathComponent()
         let name = folder.lastPathComponent
         #expect(DevServer.resolveFrontend(environment: [:], currentDirectory: parent, isDebugBuild: true) == .bundled)
-        #expect(DevServer.resolveFrontend(environment: ["WINGS_DEV_FRONTEND": name], currentDirectory: parent, isDebugBuild: true)
-                == .watched(folder.standardizedFileURL))
-        #expect(DevServer.resolveFrontend(environment: ["WINGS_DEV_FRONTEND": folder.path], currentDirectory: URL(fileURLWithPath: "/"), isDebugBuild: true)
-                == .watched(folder.standardizedFileURL))
+        // Compared by path: Foundation on Linux adds a trailing "/" to existing folders, macOS doesn't.
+        func watched(_ resolution: DevServer.FrontendResolution) -> String? {
+            guard case .watched(let url) = resolution else { return nil }
+            return url.standardizedFileURL.path.trimmingSuffix("/")
+        }
+        let expected = folder.standardizedFileURL.path.trimmingSuffix("/")
+        #expect(watched(DevServer.resolveFrontend(environment: ["WINGS_DEV_FRONTEND": name], currentDirectory: parent, isDebugBuild: true)) == expected)
+        #expect(watched(DevServer.resolveFrontend(environment: ["WINGS_DEV_FRONTEND": folder.path], currentDirectory: URL(fileURLWithPath: "/"), isDebugBuild: true)) == expected)
         guard case .ignored(let release) = DevServer.resolveFrontend(environment: ["WINGS_DEV_FRONTEND": folder.path], isDebugBuild: false) else {
             Issue.record("release builds must ignore it"); return
         }
@@ -84,5 +88,11 @@ struct DevFrontendTests {
             Issue.record("missing folders must be ignored"); return
         }
         #expect(missing.contains("not a folder"))
+    }
+}
+
+private extension String {
+    func trimmingSuffix(_ suffix: String) -> String {
+        hasSuffix(suffix) && count > suffix.count ? String(dropLast(suffix.count)) : self
     }
 }

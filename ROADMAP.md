@@ -90,7 +90,9 @@ JSON/Base64 (docs/BENCHMARKS.md).
 **Stand 2026-12-14: M3 erledigt.**
 
 ### M4 – Plattformübergreifend
-- Host-Protokoll aus dem macOS-Host herausziehen
+- Host-Protokoll aus dem macOS-Host herausziehen → **erledigt (#16)**: `Platform`/`PlatformWindow`, neutraler
+  `WingsApp`/`WingsWindow`/`AppScheme`, Transport austauschbar (`.message` auf macOS, `.fetch` für Linux/Windows –
+  „fetch überall“ verworfen: auf macOS 2,3× langsamer, siehe docs/BENCHMARKS.md); Kern baut und testet unter Linux (CI)
 - Linux-Host mit WebKitGTK (inkl. CI im Container)
 - Windows-Host mit WebView2
 

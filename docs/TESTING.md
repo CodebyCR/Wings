@@ -13,6 +13,13 @@ Plattformunabhängiger Kern ohne Fenster:
   Subframes, fehlende/falsche Schlüssel, Prüfung vor der Command-Suche.
 - `NavigationPolicy` (`NavigationPolicyTests`, nach Tauris `created_window_navigation_is_scoped`) und
   die Direktiven der Standard-CSP.
+- App und Fenster auf einer Fake-Plattform (`WingsAppTests`): Fenster beim Start und gepuffert davor, Labels,
+  gleicher Key/eigener Endpunkt je Fenster, Events an alle/eines, Menü-Events ans Key-/vorderste Fenster,
+  Meldungen der Webview (geladen, extern, neues Fenster, geschlossen).
+- Bridge über fetch (`BridgeOverFetchTests`): Command-Aufruf, Key/Herkunft/Format, Routing, Events in
+  Ankunftsreihenfolge, `WINGS_TRANSPORT`.
+- **Linux:** Alles bis auf die JavaScriptCore-Tests läuft auch unter Linux (CI `linux.yml`; lokal
+  `container run --rm -v "$PWD":/src -w /src docker.io/library/swift:6.4.3-noble swift test --scratch-path /tmp/b`).
 - Events und Streams (`EventsAndStreamsTests`): typisierte Listener, Abmelden, Dekodierfehler, Namensregel;
   Streams bis zum Ende, Abbruch beendet die Sequenz (`onTermination` = cancelled), auch mitten im Warten,
   `cancelAll`, Fehler schließen den Stream, gleichzeitiges `next` → `stream_busy`, Limit; alle Nachrichtenarten
@@ -38,6 +45,7 @@ Seiten-Testläufer (`PageTestRunner`), in jede Wings-App über `WingsApp.run()` 
 WINGS_SELFTEST=1 swift run WingsDemo                       # alle Specs in Tests/PageSpecs
 WINGS_PAGE_TESTS=Tests/PageSpecs/csp.js swift run WingsDemo # einzelne Dateien/Ordner, kommagetrennt
 WINGS_PAGE_REPORT=report.json WINGS_PAGE_TIMEOUT=30 …      # JSON-Bericht, Sekunden pro Spec
+WINGS_TRANSPORT=fetch WINGS_SELFTEST=1 swift run WingsDemo # dieselben Specs über fetch (wie Linux/Windows)
 ```
 
 - **Frische App pro Spec:** Der Läufer startet die App je Spec als Kindprozess (`WINGS_PAGE_SPEC=<datei>`),

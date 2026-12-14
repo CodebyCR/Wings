@@ -1,11 +1,23 @@
 // Bridge security (#1, #22): invoke key, frames, navigation.
 
-const raw = window.webkit.messageHandlers.wings;
+// The message handler exists only with the "message" transport (macOS default); the fetch
+// endpoint is always there (binary commands, and messages with WINGS_TRANSPORT=fetch).
+const raw = window.webkit?.messageHandlers?.wings;
 const call = async (handler, body) => JSON.parse(await handler.postMessage(body)).error?.code ?? "ok";
+const post = async (fetcher, body) => {
+  const response = await fetcher("wings://ipc/", { method: "POST", body: JSON.stringify(body) });
+  const json = await response.json(); // a reply { ok, error } or, refused before dispatch, { code, message }
+  return json.error?.code ?? json.code ?? (response.ok ? "ok" : response.status);
+};
 
 test("refuses calls without the invoke key", async () => {
-  expect("no key", await call(raw, { command: "greet", arguments: "{}" }), "invalid_invoke_key");
-  expect("wrong key", await call(raw, { command: "greet", arguments: "{}", key: "guess" }), "invalid_invoke_key");
+  if (raw) {
+    expect("no key", await call(raw, { command: "greet", arguments: "{}" }), "invalid_invoke_key");
+    expect("wrong key", await call(raw, { command: "greet", arguments: "{}", key: "guess" }), "invalid_invoke_key");
+  }
+  expect("fetch, no key", await post(fetch, { command: "greet", arguments: "{}" }), "invalid_invoke_key");
+  expect("fetch, wrong key", await post(fetch, { command: "greet", arguments: "{}", key: "guess" }), "invalid_invoke_key");
+  expect("fetch, not a message", await post(fetch, "hello"), "malformed_message");
 });
 
 test("refuses calls from an iframe", async () => {
@@ -14,6 +26,8 @@ test("refuses calls from an iframe", async () => {
   expect("no bridge in iframes", frame.contentWindow.wings, undefined);
   const handler = frame.contentWindow.webkit?.messageHandlers?.wings;
   if (handler) expect("iframe invoke", await call(handler, { command: "greet", arguments: "{}" }), "forbidden_frame");
+  // Without the key (only the main frame's bridge has it) a fetch from the iframe gets nowhere.
+  expect("iframe fetch", await post(frame.contentWindow.fetch.bind(frame.contentWindow), { command: "greet", arguments: "{}" }), "invalid_invoke_key");
   frame.remove();
 });
 
