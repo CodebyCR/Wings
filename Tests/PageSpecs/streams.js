@@ -77,3 +77,14 @@ test("invoke can't open stream commands", async () => {
   const error = await rejects(wings.invoke("clock"));
   expect("code", error.code, "unknown_command");
 });
+
+test("the demo's count button runs one countdown at a time", async () => {
+  const button = document.getElementById("countdown");
+  const output = document.getElementById("count");
+  button.click();
+  expect("disabled while counting", button.disabled, true);
+  button.click(); // ignored
+  await eventually(() => output.textContent.endsWith("🚀"), { timeout: 5000 });
+  expect("one countdown", output.textContent, "5 4 3 2 1 🚀");
+  expect("enabled again", button.disabled, false);
+});
