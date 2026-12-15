@@ -56,3 +56,10 @@ test("hands web links to the browser and stays", async () => {
   expect("origin", location.origin, origin);
   expect("nothing else opened", (await host.openedExternally()).length, 2);
 });
+
+test("the demo's web link opens in the browser", async () => {
+  const origin = location.origin;
+  document.getElementById("web-link").click();
+  await eventually(async () => (await host.openedExternally()).includes("https://www.swift.org/"));
+  expect("stays", location.origin, origin);
+});
