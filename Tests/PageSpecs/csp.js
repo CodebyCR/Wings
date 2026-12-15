@@ -2,7 +2,9 @@
 // dev mode, where the dev server serves the page.
 const skip = host.devMode && "dev mode: the dev server sends its own headers";
 
-test("blocks eval", () => {
+test("blocks eval", async () => {
+  // In a later task: Chromium (WebView2) exempts code the host runs via ExecuteScript from the CSP.
+  await sleep(0);
   let blocked = false;
   try { eval("1"); } catch { blocked = true; }
   expect("eval blocked", blocked, true);

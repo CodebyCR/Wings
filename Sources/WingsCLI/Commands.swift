@@ -145,6 +145,9 @@ public enum Commands {
     /// Ctrl-C ends the app too. The watch loop blocks the main thread, so the signal is handled on a
     /// background queue.
     private static func installInterruptHandler(_ stop: @escaping () -> Void) {
+        #if os(Windows)
+        // No signal sources on Windows; `wings dev` there is untested so far (board card).
+        #else
         signal(SIGINT, SIG_IGN)
         let source = DispatchSource.makeSignalSource(signal: SIGINT, queue: .global())
         source.setEventHandler {
@@ -153,7 +156,10 @@ public enum Commands {
         }
         source.resume()
         interruptSource = source
+        #endif
     }
 }
 
+#if !os(Windows)
 nonisolated(unsafe) private var interruptSource: DispatchSourceSignal?
+#endif

@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: M4, #18 (Windows-Host mit WebView2)** (M1–M3, #16, #17 erledigt)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: M5 (Plugins & Release)** (M1–M4 erledigt; Windows-Host als Spike: auf echtem Windows 11 noch ungetestet)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -44,7 +44,8 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | `WingsClient/` | Nur die Wasm-Tests des Clients (eigenes Paket, nutzt das Haupt-Paket per Pfad) | `Scripts/test-wings-client.sh` |
 | `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `NavigationPolicy` + `ContentSecurityPolicy`, `DevServer` (Dev-Modus), `EventHub` (Events JS → Swift), `StreamTable` (Streams), `BinaryIPC` (`wings://ipc`: Bridge-Nachrichten per fetch + Binär-Commands), `IPCEndpoint` (Annahme aller Aufrufe, Event-Reihenfolge), `BridgeMessage` (Wire-Format, `BridgeTransport`), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
 | `Sources/Wings/Host` | `Platform`/`PlatformWindow`/`PlatformWindowDelegate`/`WebViewSetup` (Naht zum Toolkit), `WingsApp` (App, Fenster-Verwaltung, Test-Hooks), `WingsWindow` (je Fenster Bridge, Scheme, Streams), `AppScheme` (beantwortet alle `wings://`-Requests), `WindowOptions`, `AssetResolver`, `StandardOutput` | **plattformunabhängig**, baut und testet unter Linux |
-| `Sources/Wings/Platforms` | `macOS/` (`MacPlatform`: NSApplication, Menüleiste, Test-Hooks; `MacWindow`: NSWindow + WKWebView + Script-/Scheme-/Navigation-Handler; `MenuBar`), `Linux/` (`LinuxPlatform`: GtkApplication, GMenu-Menüleiste mit Accelerators, Scheme auf WebKits Default-Kontext; `LinuxWindow`: GtkApplicationWindow + WebKitWebView, Scheme-Requests per Web-View geroutet, `decide-policy`, JS über `call_async_javascript_function`), `UnsupportedPlatform` (Windows bis #18) | je Plattform nur Bytes und Ereignisse durchreichen |
+| `Sources/Wings/Platforms` | `macOS/` (`MacPlatform`: NSApplication, Menüleiste, Test-Hooks; `MacWindow`: NSWindow + WKWebView + Script-/Scheme-/Navigation-Handler; `MenuBar`), `Linux/` (`LinuxPlatform`: GtkApplication, GMenu-Menüleiste mit Accelerators, Scheme auf WebKits Default-Kontext; `LinuxWindow`: GtkApplicationWindow + WebKitWebView, Scheme-Requests per Web-View geroutet, `decide-policy`, JS über `call_async_javascript_function`), `Windows/` (`WindowsPlatform`: Win32-Loop über die C-API, `StandardMenus` als Win32-Menüs; `WindowsWindow`: WebView2 über `CWingsWebView2`, Scheme-Requests, Navigation, `evaluate` per `postMessage` mit Token), `UnsupportedPlatform` (sonstige Plattformen) | je Plattform nur Bytes und Ereignisse durchreichen |
+| `Sources/CWingsWebView2` | Windows: C++ über Win32 + WebView2 (COM, WRL) hinter einer C-API (`CWingsWebView2.h`); Header aus `vendor/` (`Scripts/windows/fetch-webview2.ps1`, nicht eingecheckt), `WebView2Loader.dll` wird zur Laufzeit neben der exe geladen | nur unter `_WIN32` kompiliert |
 | `Sources/CWebKitGTK`, `Sources/CWingsGTK` | Linux: System-Bibliothek `webkitgtk-6.0` (pkg-config) und C-Glue (Dispatch-Hauptqueue in der GLib-Schleife, `g_signal_connect`); auf anderen Plattformen leer | nur `.when(platforms: [.linux])` |
 | `Sources/CWingsSupport` | C-Helfer: `stdout` zeilenweise puffern/flushen (Glibcs `stdout` ist für Swift 6 eine unsichere globale Variable) | |
 | `Sources/Wings/Testing` | `PageTestRunner` + `page-test-harness.js` (Seiten-Testläufer) | nur Foundation |
@@ -304,6 +305,15 @@ Größen (ohne Debug-Infos): reine Standardbibliothek 5,7 MB, `FoundationEssenti
   ohne Window-Manager (Xvfb) → `frontWindow` merkt das zuletzt geöffnete/fokussierte. Titelleisten-Stile gibt es
   nicht (Standardleiste), `transparent` nur als Web-View-Hintergrund. Container: kein Bubblewrap-Sandbox und kein
   A11y-Bus → `page-tests.sh` setzt `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS`, `GTK_A11Y=none` (nur für Tests).
+- **Windows-Host (#18):** nur über CI (`windows.yml`, `windows-2022`: VS 2022 wie swift.org verlangt; VS 2026s STL
+  will Clang 22 → zusätzlich `_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH`). Swifts Hauptqueue läuft im Win32-Loop über
+  `MsgWaitForMultipleObjectsEx` auf `_dispatch_get_main_queue_handle_4CF`. Eigenes Scheme per
+  `CoreWebView2CustomSchemeRegistration` (secure, Authority, Origins `*` – der Host prüft `Origin` selbst) +
+  `WebResourceRequested` mit Deferral. WebView2 fügt Dokumentstart-Skripte auch in iframes ein → Bridge-Script bricht
+  in iframes ab. Code aus `ExecuteScript` (Seiten-Specs) ist von der CSP ausgenommen → `csp.js` prüft `eval` nach
+  `await sleep(0)`. Abgebrochene iframe-Navigationen zeigen Chromiums Fehlerseite (fremde Herkunft). Edit-Kürzel
+  (Strg+C …) behandelt WebView2 selbst, eigene Kürzel über `AcceleratorKeyPressed`. Iterieren ohne PR (sonst läuft die
+  macOS-CI mit): `windows.yml` vorübergehend auf Pushes des Branches auslösen, vor dem PR zurücknehmen.
 - WebKits Hilfsprozesse erben stdout des Kindprozesses: der Seiten-Testläufer liest nur bis zur Ergebniszeile,
   nicht bis EOF (sonst hängt er unter Linux).
 - Ohne `NSApp.mainMenu` (mit Bearbeiten-Menü) erreichen ⌘C/⌘V/⌘A die Web-View nicht.

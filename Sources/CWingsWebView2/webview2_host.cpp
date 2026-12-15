@@ -1,0 +1,621 @@
+// Windows host: Win32 windows with Microsoft Edge WebView2 behind the C API in CWingsWebView2.h.
+// COM stays here; Swift answers callbacks. WebView2Loader.dll is loaded at runtime (next to the exe),
+// so nothing is linked against the SDK. Headers: Scripts/windows/fetch-webview2.ps1 → vendor/.
+#ifdef _WIN32
+#ifndef UNICODE
+#define UNICODE
+#endif
+#ifndef _UNICODE
+#define _UNICODE
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <shellapi.h>
+#include <shlwapi.h>
+#include <wrl.h>
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "vendor/WebView2.h"
+#include "vendor/WebView2EnvironmentOptions.h"
+#include "CWingsWebView2.h"
+
+using Microsoft::WRL::Callback;
+using Microsoft::WRL::ComPtr;
+using Microsoft::WRL::Make;
+
+// libdispatch's hooks for CoreFoundation's run loop: Swift's main queue (and so @MainActor work)
+// runs when this event is signalled.
+extern "C" void *_dispatch_get_main_queue_handle_4CF(void);
+extern "C" void _dispatch_main_queue_callback_4CF(void *msg);
+
+namespace {
+
+std::wstring widen(const char *text) {
+    if (!text || !*text) return std::wstring();
+    int count = MultiByteToWideChar(CP_UTF8, 0, text, -1, nullptr, 0);
+    std::wstring result(count > 0 ? count - 1 : 0, L'\0');
+    if (count > 1) MultiByteToWideChar(CP_UTF8, 0, text, -1, &result[0], count);
+    return result;
+}
+
+std::string narrow(const wchar_t *text) {
+    if (!text || !*text) return std::string();
+    int count = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
+    std::string result(count > 0 ? count - 1 : 0, '\0');
+    if (count > 1) WideCharToMultiByte(CP_UTF8, 0, text, -1, &result[0], count, nullptr, nullptr);
+    return result;
+}
+
+char *duplicate(const std::string &text) {
+    char *copy = static_cast<char *>(std::malloc(text.size() + 1));
+    std::memcpy(copy, text.c_str(), text.size() + 1);
+    return copy;
+}
+
+/// Takes a CoTaskMem string from WebView2 and returns UTF-8.
+std::string take(LPWSTR text) {
+    std::string result = narrow(text);
+    if (text) CoTaskMemFree(text);
+    return result;
+}
+
+const wchar_t *kWindowClass = L"WingsWindow";
+
+struct MenuItem {
+    std::wstring title;
+    int command = 0; // 0: separator
+    unsigned key = 0;
+    int modifiers = 0;
+};
+struct Menu {
+    std::wstring title;
+    std::vector<MenuItem> items;
+};
+
+typedef HRESULT(STDAPICALLTYPE *CreateEnvironmentFunction)(
+    PCWSTR, PCWSTR, ICoreWebView2EnvironmentOptions *, ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler *);
+
+std::wstring g_scheme;
+ComPtr<ICoreWebView2Environment> g_environment;
+std::vector<WingsWinWindow *> g_waiting; // windows created before the environment was ready
+int g_open_windows = 0;
+std::vector<Menu> g_menus;
+void *g_menu_context = nullptr;
+void (*g_menu_handler)(void *, int) = nullptr;
+
+void report(const char *what, HRESULT result) {
+    std::fprintf(stderr, "Wings (WebView2): %s failed (0x%08lx)\n", what, static_cast<unsigned long>(result));
+    std::fflush(stderr);
+}
+
+} // namespace
+
+struct WingsWinWindow {
+    HWND hwnd = nullptr;
+    WingsWinCallbacks callbacks{};
+    ComPtr<ICoreWebView2Controller> controller;
+    ComPtr<ICoreWebView2> webview;
+    std::wstring bridge_script;
+    std::wstring pending_url;
+    /// Last URL asked for: WebView2 reports about:blank until the navigation commits.
+    std::wstring requested_url;
+    bool developer_tools = true;
+    bool transparent = false;
+    int min_width = 0, min_height = 0;
+    bool closed = false;
+};
+
+struct WingsWinRequest {
+    ComPtr<ICoreWebView2WebResourceRequestedEventArgs> args;
+    ComPtr<ICoreWebView2Deferral> deferral;
+    std::string method, url, headers;
+    std::vector<uint8_t> body;
+};
+
+namespace {
+
+void resize(WingsWinWindow *window) {
+    if (!window->controller) return;
+    RECT bounds;
+    GetClientRect(window->hwnd, &bounds);
+    window->controller->put_Bounds(bounds);
+}
+
+HMENU build_menu_bar() {
+    if (g_menus.empty()) return nullptr;
+    HMENU bar = CreateMenu();
+    for (const Menu &menu : g_menus) {
+        HMENU popup = CreatePopupMenu();
+        for (const MenuItem &item : menu.items) {
+            if (item.command == 0) AppendMenuW(popup, MF_SEPARATOR, 0, nullptr);
+            else AppendMenuW(popup, MF_STRING, static_cast<UINT_PTR>(item.command), item.title.c_str());
+        }
+        AppendMenuW(bar, MF_POPUP, reinterpret_cast<UINT_PTR>(popup), menu.title.c_str());
+    }
+    return bar;
+}
+
+int modifiers_now() {
+    int modifiers = 0;
+    if (GetKeyState(VK_CONTROL) < 0) modifiers |= 1;
+    if (GetKeyState(VK_SHIFT) < 0) modifiers |= 2;
+    if (GetKeyState(VK_MENU) < 0) modifiers |= 4;
+    return modifiers;
+}
+
+/// A menu command for a key press in the page, or 0.
+int command_for_key(unsigned key, int modifiers) {
+    for (const Menu &menu : g_menus)
+        for (const MenuItem &item : menu.items)
+            if (item.command != 0 && item.key != 0 && item.key == key && item.modifiers == modifiers) return item.command;
+    return 0;
+}
+
+void attach_webview(WingsWinWindow *window) {
+    HRESULT result = g_environment->CreateCoreWebView2Controller(
+        window->hwnd,
+        Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
+            [window](HRESULT error, ICoreWebView2Controller *controller) -> HRESULT {
+                if (FAILED(error) || !controller) {
+                    report("CreateCoreWebView2Controller", error);
+                    return S_OK;
+                }
+                if (window->closed) {
+                    controller->Close();
+                    return S_OK;
+                }
+                window->controller = controller;
+                controller->get_CoreWebView2(&window->webview);
+                ICoreWebView2 *webview = window->webview.Get();
+
+                ComPtr<ICoreWebView2Settings> settings;
+                if (SUCCEEDED(webview->get_Settings(&settings))) {
+                    settings->put_AreDevToolsEnabled(window->developer_tools ? TRUE : FALSE);
+                    settings->put_IsStatusBarEnabled(FALSE);
+                }
+                if (window->transparent) {
+                    ComPtr<ICoreWebView2Controller2> controller2;
+                    if (SUCCEEDED(controller->QueryInterface(IID_PPV_ARGS(&controller2)))) {
+                        controller2->put_DefaultBackgroundColor(COREWEBVIEW2_COLOR{0, 0, 0, 0});
+                    }
+                }
+                webview->AddScriptToExecuteOnDocumentCreated(window->bridge_script.c_str(), nullptr);
+                std::wstring filter = g_scheme + L"://*";
+                webview->AddWebResourceRequestedFilter(filter.c_str(), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+
+                EventRegistrationToken token;
+                webview->add_WebResourceRequested(
+                    Callback<ICoreWebView2WebResourceRequestedEventHandler>(
+                        [window](ICoreWebView2 *, ICoreWebView2WebResourceRequestedEventArgs *args) -> HRESULT {
+                            auto *request = new WingsWinRequest();
+                            request->args = args;
+                            args->GetDeferral(&request->deferral);
+                            ComPtr<ICoreWebView2WebResourceRequest> webRequest;
+                            args->get_Request(&webRequest);
+                            LPWSTR text = nullptr;
+                            webRequest->get_Uri(&text);
+                            request->url = take(text);
+                            text = nullptr;
+                            webRequest->get_Method(&text);
+                            request->method = take(text);
+                            ComPtr<ICoreWebView2HttpRequestHeaders> headers;
+                            if (SUCCEEDED(webRequest->get_Headers(&headers))) {
+                                ComPtr<ICoreWebView2HttpHeadersCollectionIterator> iterator;
+                                if (SUCCEEDED(headers->GetIterator(&iterator))) {
+                                    BOOL has = FALSE;
+                                    while (SUCCEEDED(iterator->get_HasCurrentHeader(&has)) && has) {
+                                        LPWSTR name = nullptr, value = nullptr;
+                                        if (SUCCEEDED(iterator->GetCurrentHeader(&name, &value))) {
+                                            request->headers += take(name) + ": " + take(value) + "\n";
+                                        }
+                                        BOOL more = FALSE;
+                                        if (FAILED(iterator->MoveNext(&more)) || !more) break;
+                                    }
+                                }
+                            }
+                            ComPtr<IStream> content;
+                            if (SUCCEEDED(webRequest->get_Content(&content)) && content) {
+                                uint8_t buffer[64 * 1024];
+                                ULONG read = 0;
+                                while (SUCCEEDED(content->Read(buffer, sizeof buffer, &read)) && read > 0) {
+                                    request->body.insert(request->body.end(), buffer, buffer + read);
+                                }
+                            }
+                            window->callbacks.scheme_request(window->callbacks.context, request);
+                            return S_OK;
+                        }).Get(),
+                    &token);
+
+                auto navigation = [window](ICoreWebView2NavigationStartingEventArgs *args, int mainFrame) {
+                    LPWSTR uri = nullptr;
+                    args->get_Uri(&uri);
+                    std::string url = take(uri);
+                    if (window->callbacks.navigation_starting(window->callbacks.context, url.c_str(), mainFrame)) {
+                        args->put_Cancel(TRUE);
+                    }
+                };
+                webview->add_NavigationStarting(
+                    Callback<ICoreWebView2NavigationStartingEventHandler>(
+                        [navigation](ICoreWebView2 *, ICoreWebView2NavigationStartingEventArgs *args) -> HRESULT {
+                            navigation(args, 1);
+                            return S_OK;
+                        }).Get(),
+                    &token);
+                webview->add_FrameNavigationStarting(
+                    Callback<ICoreWebView2NavigationStartingEventHandler>(
+                        [navigation](ICoreWebView2 *, ICoreWebView2NavigationStartingEventArgs *args) -> HRESULT {
+                            navigation(args, 0);
+                            return S_OK;
+                        }).Get(),
+                    &token);
+                webview->add_NewWindowRequested(
+                    Callback<ICoreWebView2NewWindowRequestedEventHandler>(
+                        [window](ICoreWebView2 *, ICoreWebView2NewWindowRequestedEventArgs *args) -> HRESULT {
+                            args->put_Handled(TRUE); // never a WebView2 popup
+                            LPWSTR uri = nullptr;
+                            args->get_Uri(&uri);
+                            std::string url = take(uri);
+                            window->callbacks.new_window(window->callbacks.context, url.c_str());
+                            return S_OK;
+                        }).Get(),
+                    &token);
+                webview->add_ContentLoading(
+                    Callback<ICoreWebView2ContentLoadingEventHandler>(
+                        [window](ICoreWebView2 *, ICoreWebView2ContentLoadingEventArgs *) -> HRESULT {
+                            window->callbacks.page_gone(window->callbacks.context);
+                            return S_OK;
+                        }).Get(),
+                    &token);
+                webview->add_ProcessFailed(
+                    Callback<ICoreWebView2ProcessFailedEventHandler>(
+                        [window](ICoreWebView2 *, ICoreWebView2ProcessFailedEventArgs *) -> HRESULT {
+                            window->callbacks.page_gone(window->callbacks.context);
+                            return S_OK;
+                        }).Get(),
+                    &token);
+                webview->add_NavigationCompleted(
+                    Callback<ICoreWebView2NavigationCompletedEventHandler>(
+                        [window](ICoreWebView2 *, ICoreWebView2NavigationCompletedEventArgs *) -> HRESULT {
+                            window->callbacks.load_finished(window->callbacks.context);
+                            return S_OK;
+                        }).Get(),
+                    &token);
+                webview->add_WebMessageReceived(
+                    Callback<ICoreWebView2WebMessageReceivedEventHandler>(
+                        [window](ICoreWebView2 *, ICoreWebView2WebMessageReceivedEventArgs *args) -> HRESULT {
+                            LPWSTR message = nullptr;
+                            if (SUCCEEDED(args->TryGetWebMessageAsString(&message))) {
+                                std::string text = take(message);
+                                window->callbacks.web_message(window->callbacks.context, text.c_str());
+                            }
+                            return S_OK;
+                        }).Get(),
+                    &token);
+                controller->add_AcceleratorKeyPressed(
+                    Callback<ICoreWebView2AcceleratorKeyPressedEventHandler>(
+                        [](ICoreWebView2Controller *, ICoreWebView2AcceleratorKeyPressedEventArgs *args) -> HRESULT {
+                            COREWEBVIEW2_KEY_EVENT_KIND kind;
+                            args->get_KeyEventKind(&kind);
+                            if (kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && kind != COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN) return S_OK;
+                            UINT key = 0;
+                            args->get_VirtualKey(&key);
+                            int command = command_for_key(key, modifiers_now());
+                            if (command != 0 && g_menu_handler) {
+                                args->put_Handled(TRUE);
+                                g_menu_handler(g_menu_context, command);
+                            }
+                            return S_OK;
+                        }).Get(),
+                    &token);
+
+                resize(window);
+                controller->put_IsVisible(TRUE);
+                if (!window->pending_url.empty()) {
+                    webview->Navigate(window->pending_url.c_str());
+                    window->pending_url.clear();
+                }
+                return S_OK;
+            }).Get());
+    if (FAILED(result)) report("CreateCoreWebView2Controller", result);
+}
+
+LRESULT CALLBACK window_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+    auto *window = reinterpret_cast<WingsWinWindow *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    switch (message) {
+    case WM_NCCREATE: {
+        auto *create = reinterpret_cast<CREATESTRUCTW *>(lparam);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(create->lpCreateParams));
+        break;
+    }
+    case WM_SIZE:
+        if (window) resize(window);
+        return 0;
+    case WM_GETMINMAXINFO:
+        if (window && (window->min_width > 0 || window->min_height > 0)) {
+            RECT frame{0, 0, window->min_width, window->min_height};
+            AdjustWindowRectEx(&frame, static_cast<DWORD>(GetWindowLongPtrW(hwnd, GWL_STYLE)), GetMenu(hwnd) != nullptr, 0);
+            auto *info = reinterpret_cast<MINMAXINFO *>(lparam);
+            if (window->min_width > 0) info->ptMinTrackSize.x = frame.right - frame.left;
+            if (window->min_height > 0) info->ptMinTrackSize.y = frame.bottom - frame.top;
+            return 0;
+        }
+        break;
+    case WM_ACTIVATE:
+        if (window && LOWORD(wparam) != WA_INACTIVE) window->callbacks.activated(window->callbacks.context);
+        break;
+    case WM_SETFOCUS:
+        if (window && window->controller) window->controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+        break;
+    case WM_COMMAND:
+        if (HIWORD(wparam) == 0 && g_menu_handler) {
+            g_menu_handler(g_menu_context, LOWORD(wparam));
+            return 0;
+        }
+        break;
+    case WM_CLOSE:
+        DestroyWindow(hwnd);
+        return 0;
+    case WM_DESTROY:
+        if (window && !window->closed) {
+            window->closed = true;
+            if (window->controller) window->controller->Close();
+            window->controller.Reset();
+            window->webview.Reset();
+            window->callbacks.closed(window->callbacks.context);
+            if (--g_open_windows == 0) PostQuitMessage(0);
+        }
+        return 0;
+    case WM_NCDESTROY:
+        if (window) {
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+            delete window;
+        }
+        break;
+    }
+    return DefWindowProcW(hwnd, message, wparam, lparam);
+}
+
+} // namespace
+
+extern "C" {
+
+int wings_win_init(const char *scheme, char **error) {
+    auto fail = [error](const std::string &message) {
+        if (error) *error = duplicate(message);
+        return 1;
+    };
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    g_scheme = widen(scheme);
+
+    WNDCLASSEXW windowClass{};
+    windowClass.cbSize = sizeof windowClass;
+    windowClass.lpfnWndProc = window_procedure;
+    windowClass.hInstance = GetModuleHandleW(nullptr);
+    windowClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    windowClass.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    windowClass.lpszClassName = kWindowClass;
+    RegisterClassExW(&windowClass);
+
+    // WebView2Loader.dll next to the executable (Scripts/windows/fetch-webview2.ps1 puts it there).
+    wchar_t path[MAX_PATH];
+    GetModuleFileNameW(nullptr, path, MAX_PATH);
+    PathRemoveFileSpecW(path);
+    std::wstring loaderPath = std::wstring(path) + L"\\WebView2Loader.dll";
+    HMODULE loader = LoadLibraryW(loaderPath.c_str());
+    if (!loader) loader = LoadLibraryW(L"WebView2Loader.dll");
+    if (!loader) return fail("WebView2Loader.dll not found next to the executable (run Scripts/windows/fetch-webview2.ps1)");
+    auto create = reinterpret_cast<CreateEnvironmentFunction>(GetProcAddress(loader, "CreateCoreWebView2EnvironmentWithOptions"));
+    if (!create) return fail("WebView2Loader.dll has no CreateCoreWebView2EnvironmentWithOptions");
+
+    auto options = Make<CoreWebView2EnvironmentOptions>();
+    ComPtr<ICoreWebView2EnvironmentOptions4> options4;
+    if (FAILED(options.As(&options4))) return fail("WebView2 SDK without custom scheme support");
+    auto registration = Make<CoreWebView2CustomSchemeRegistration>(g_scheme.c_str());
+    registration->put_TreatAsSecure(TRUE);
+    registration->put_HasAuthorityComponent(TRUE);
+    // Any page may send requests; the host checks the Origin header of every IPC call itself.
+    const wchar_t *origins[] = {L"*"};
+    registration->SetAllowedOrigins(1, origins);
+    ICoreWebView2CustomSchemeRegistration *registrations[] = {registration.Get()};
+    options4->SetCustomSchemeRegistrations(1, registrations);
+
+    // Own user data folder per app, under %LOCALAPPDATA%\Wings\<exe name>.
+    wchar_t exe[MAX_PATH];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    std::wstring name = PathFindFileNameW(exe);
+    wchar_t local[MAX_PATH];
+    DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH);
+    std::wstring userData = length > 0 ? std::wstring(local) + L"\\Wings\\" + name : std::wstring();
+
+    HRESULT result = create(
+        nullptr, userData.empty() ? nullptr : userData.c_str(), options.Get(),
+        Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
+            [](HRESULT error, ICoreWebView2Environment *environment) -> HRESULT {
+                if (FAILED(error) || !environment) {
+                    report("CreateCoreWebView2Environment (is the WebView2 Runtime installed?)", error);
+                    PostQuitMessage(1);
+                    return S_OK;
+                }
+                g_environment = environment;
+                for (WingsWinWindow *window : g_waiting) {
+                    if (!window->closed) attach_webview(window);
+                }
+                g_waiting.clear();
+                return S_OK;
+            }).Get());
+    if (FAILED(result)) {
+        char message[128];
+        std::snprintf(message, sizeof message, "CreateCoreWebView2EnvironmentWithOptions failed (0x%08lx)", static_cast<unsigned long>(result));
+        return fail(message);
+    }
+    return 0;
+}
+
+void wings_win_run(void) {
+    HANDLE queue = static_cast<HANDLE>(_dispatch_get_main_queue_handle_4CF());
+    _dispatch_main_queue_callback_4CF(nullptr); // work queued before the loop started
+    for (;;) {
+        DWORD woke = MsgWaitForMultipleObjectsEx(queue ? 1 : 0, queue ? &queue : nullptr, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        if (queue && woke == WAIT_OBJECT_0) _dispatch_main_queue_callback_4CF(nullptr);
+        MSG message;
+        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+            if (message.message == WM_QUIT) return;
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+    }
+}
+
+void wings_win_quit(void) { PostQuitMessage(0); }
+
+void wings_win_open_url(const char *url) {
+    std::wstring wide = widen(url);
+    ShellExecuteW(nullptr, L"open", wide.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+
+void wings_win_free(void *pointer) { std::free(pointer); }
+
+void wings_win_menus_reset(void) { g_menus.clear(); }
+
+void wings_win_menus_add_menu(const char *title) { g_menus.push_back(Menu{widen(title), {}}); }
+
+void wings_win_menus_add_item(const char *title, int command, unsigned virtual_key, int modifiers) {
+    if (g_menus.empty() || command <= 0) return;
+    g_menus.back().items.push_back(MenuItem{widen(title), command, virtual_key, modifiers});
+}
+
+void wings_win_menus_add_separator(void) {
+    if (!g_menus.empty()) g_menus.back().items.push_back(MenuItem{});
+}
+
+void wings_win_menus_set_handler(void *context, void (*handler)(void *, int)) {
+    g_menu_context = context;
+    g_menu_handler = handler;
+}
+
+WingsWinWindow *wings_win_window_new(const WingsWinWindowOptions *options, WingsWinCallbacks callbacks) {
+    auto *window = new WingsWinWindow();
+    window->callbacks = callbacks;
+    window->bridge_script = widen(options->bridge_script);
+    window->developer_tools = options->developer_tools != 0;
+    window->transparent = options->transparent != 0;
+    window->min_width = options->min_width;
+    window->min_height = options->min_height;
+
+    DWORD style = WS_OVERLAPPEDWINDOW;
+    if (!options->resizable) style &= ~(WS_THICKFRAME | WS_MAXIMIZEBOX);
+    HMENU menu = build_menu_bar();
+    RECT frame{0, 0, options->width, options->height};
+    AdjustWindowRectEx(&frame, style, menu != nullptr, 0);
+    std::wstring title = widen(options->title);
+    window->hwnd = CreateWindowExW(
+        0, kWindowClass, title.c_str(), style, CW_USEDEFAULT, CW_USEDEFAULT,
+        frame.right - frame.left, frame.bottom - frame.top, nullptr, menu, GetModuleHandleW(nullptr), window);
+    if (!window->hwnd) {
+        report("CreateWindowExW", HRESULT_FROM_WIN32(GetLastError()));
+        delete window;
+        return nullptr;
+    }
+    ++g_open_windows;
+    ShowWindow(window->hwnd, SW_SHOW);
+    UpdateWindow(window->hwnd);
+    if (g_environment) attach_webview(window);
+    else g_waiting.push_back(window);
+    return window;
+}
+
+void wings_win_window_navigate(WingsWinWindow *window, const char *url) {
+    std::wstring wide = widen(url);
+    window->requested_url = wide;
+    if (window->webview) window->webview->Navigate(wide.c_str());
+    else window->pending_url = wide;
+}
+
+void wings_win_window_run_script(WingsWinWindow *window, const char *script) {
+    if (!window->webview) return;
+    std::wstring wide = widen(script);
+    window->webview->ExecuteScript(wide.c_str(), nullptr);
+}
+
+void wings_win_window_reload(WingsWinWindow *window) {
+    if (window->webview) window->webview->Reload();
+}
+
+void wings_win_window_set_title(WingsWinWindow *window, const char *title) {
+    std::wstring wide = widen(title);
+    SetWindowTextW(window->hwnd, wide.c_str());
+}
+
+char *wings_win_window_title(WingsWinWindow *window) {
+    int length = GetWindowTextLengthW(window->hwnd);
+    std::wstring title(static_cast<size_t>(length) + 1, L'\0');
+    GetWindowTextW(window->hwnd, &title[0], length + 1);
+    return duplicate(narrow(title.c_str()));
+}
+
+char *wings_win_window_url(WingsWinWindow *window) {
+    if (!window->webview) return duplicate(narrow(window->requested_url.c_str()));
+    LPWSTR source = nullptr;
+    window->webview->get_Source(&source);
+    std::string url = take(source);
+    if ((url.empty() || url == "about:blank") && !window->requested_url.empty()) url = narrow(window->requested_url.c_str());
+    return duplicate(url);
+}
+
+int wings_win_window_is_active(WingsWinWindow *window) {
+    return GetForegroundWindow() == window->hwnd ? 1 : 0;
+}
+
+void wings_win_window_client_size(WingsWinWindow *window, int *width, int *height) {
+    RECT bounds;
+    GetClientRect(window->hwnd, &bounds);
+    *width = bounds.right - bounds.left;
+    *height = bounds.bottom - bounds.top;
+}
+
+void wings_win_window_focus(WingsWinWindow *window) {
+    ShowWindow(window->hwnd, SW_SHOWNORMAL);
+    SetForegroundWindow(window->hwnd);
+    if (window->controller) window->controller->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+}
+
+void wings_win_window_minimize(WingsWinWindow *window) { ShowWindow(window->hwnd, SW_MINIMIZE); }
+
+void wings_win_window_close(WingsWinWindow *window) { PostMessageW(window->hwnd, WM_CLOSE, 0, 0); }
+
+const char *wings_win_request_method(WingsWinRequest *request) { return request->method.c_str(); }
+const char *wings_win_request_url(WingsWinRequest *request) { return request->url.c_str(); }
+const char *wings_win_request_headers(WingsWinRequest *request) { return request->headers.c_str(); }
+
+size_t wings_win_request_body(WingsWinRequest *request, const uint8_t **bytes) {
+    *bytes = request->body.empty() ? nullptr : request->body.data();
+    return request->body.size();
+}
+
+void wings_win_request_respond(WingsWinRequest *request, int status, const char *headers, const uint8_t *body, size_t length) {
+    if (g_environment) {
+        ComPtr<IStream> stream;
+        stream.Attach(SHCreateMemStream(body, static_cast<UINT>(length)));
+        std::wstring wideHeaders = widen(headers);
+        ComPtr<ICoreWebView2WebResourceResponse> response;
+        if (SUCCEEDED(g_environment->CreateWebResourceResponse(stream.Get(), status, status < 400 ? L"OK" : L"Error", wideHeaders.c_str(), &response))) {
+            request->args->put_Response(response.Get());
+        }
+    }
+    if (request->deferral) request->deferral->Complete();
+    delete request;
+}
+
+} // extern "C"
+#endif

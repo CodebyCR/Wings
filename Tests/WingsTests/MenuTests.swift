@@ -35,6 +35,45 @@ struct MenuTests {
         #expect(KeyShortcut("cmd+shift+h")?.modifierText == "shift+cmd+")
     }
 
+    @Test func mapsToWindows() {
+        #expect(KeyShortcut("cmd+shift+n")?.windowsLabel == "Ctrl+Shift+N")
+        #expect(KeyShortcut("cmd+shift+n")?.windowsVirtualKey == 0x4E)
+        #expect(KeyShortcut("opt+f5")?.windowsLabel == "Alt+F5")
+        #expect(KeyShortcut("opt+f5")?.windowsVirtualKey == 0x74)
+        #expect(KeyShortcut("cmd+,")?.windowsVirtualKey == 0xBC)
+        #expect(KeyShortcut("cmd+1")?.windowsVirtualKey == 0x31)
+        #expect(KeyShortcut("cmd+space")?.windowsLabel == "Ctrl+Space")
+    }
+
+    @MainActor @Test func buildsTheStandardMenuBar() throws {
+        let log = CallLog()
+        let bar = StandardMenus.build(
+            appName: "Demo",
+            menus: [AppMenu("File", [.emit("New", shortcut: "cmd+n", event: "menu:new"), .separator, .action("Run") { log.add("run") }])],
+            emit: { log.add("emit \($0)") },
+            actions: StandardMenuActions(
+                quit: { log.add("quit") }, editingCommand: { log.add("edit \($0)") },
+                minimize: { log.add("minimize") }, close: { log.add("close") }
+            )
+        )
+        #expect(bar.map(\.title) == ["Demo", "File", "Edit", "Window"])
+        let info = StandardMenus.info(bar)
+        #expect(info[1].items.map(\.title) == ["New", "Run"]) // no separators
+        let quit = info[0].items[0]
+        #expect("\(quit.title) \(quit.modifiers)\(quit.key)" == "Quit Demo cmd+q")
+        let copy = info[2].items.first { $0.title == "Copy" }
+        #expect(copy?.modifiers == "cmd+" && copy?.key == "c")
+
+        for path in ["File/New", "File/Run", "Edit/Select All", "Window/Close", "Demo/Quit Demo"] {
+            let action = StandardMenus.action(in: bar, path: path)
+            #expect(action != nil, "\(path)")
+            action?()
+        }
+        #expect(log.entries == ["emit menu:new", "run", "edit SelectAll", "close", "quit"])
+        #expect(StandardMenus.action(in: bar, path: "File/Nope") == nil)
+        #expect(StandardMenus.action(in: bar, path: "File") == nil)
+    }
+
     #if os(macOS)
     @Test func mapsToAppKit() throws {
         let shortcut = try #require(KeyShortcut("cmd+opt+f2"))
@@ -43,4 +82,10 @@ struct MenuTests {
         #expect(KeyShortcut("cmd+space")?.keyEquivalent == " ")
     }
     #endif
+}
+
+@MainActor
+private final class CallLog {
+    private(set) var entries: [String] = []
+    func add(_ entry: String) { entries.append(entry) }
 }

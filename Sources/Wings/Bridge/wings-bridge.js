@@ -1,6 +1,7 @@
 // Injected into every page before it loads. Exposes `window.wings`.
 (() => {
-  if (window.wings) return;
+  // Main frame only: some webviews (WebView2) inject document-start scripts into iframes too.
+  if (window.wings || (window.top ?? window) !== window) return;
   const listeners = new Map();
   // Filled in by the host. Every message carries it; the host refuses messages without it.
   const key = __WINGS_INVOKE_KEY__;

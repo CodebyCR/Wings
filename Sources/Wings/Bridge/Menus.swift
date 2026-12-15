@@ -48,6 +48,29 @@ public struct KeyShortcut: Sendable, Equatable, CustomStringConvertible {
         (control ? "ctrl+" : "") + (option ? "opt+" : "") + (shift ? "shift+" : "") + (command ? "cmd+" : "")
     }
 
+    /// Windows menu label: `"cmd+shift+n"` → `"Ctrl+Shift+N"` (⌘ means Ctrl there).
+    public var windowsLabel: String {
+        let names: [String: String] = ["space": "Space", "tab": "Tab", "return": "Enter", "escape": "Esc", "delete": "Del"]
+        return (command || control ? "Ctrl+" : "") + (shift ? "Shift+" : "") + (option ? "Alt+" : "")
+            + (names[key] ?? key.uppercased())
+    }
+
+    /// Windows virtual-key code of `key` (`VK_*`), 0 if there is none.
+    public var windowsVirtualKey: UInt32 {
+        let special: [String: UInt32] = [
+            "space": 0x20, "tab": 0x09, "return": 0x0D, "escape": 0x1B, "delete": 0x2E,
+            ",": 0xBC, ".": 0xBE, "-": 0xBD, "+": 0xBB, "=": 0xBB, "/": 0xBF, ";": 0xBA, "'": 0xDE,
+            "[": 0xDB, "]": 0xDD, "\\": 0xDC, "`": 0xC0,
+        ]
+        if let code = special[key] { return code }
+        if key.count > 1, key.hasPrefix("f"), let number = UInt32(key.dropFirst()), (1...12).contains(number) {
+            return 0x6F + number // VK_F1 = 0x70
+        }
+        guard key.count == 1, let scalar = key.uppercased().unicodeScalars.first,
+              ("A"..."Z").contains(Character(scalar)) || ("0"..."9").contains(Character(scalar)) else { return 0 }
+        return scalar.value
+    }
+
     /// GTK accelerator (`gtk_application_set_accels_for_action`). On Linux ⌘ means Control, the
     /// platform's primary modifier: `"cmd+shift+n"` → `"<Shift><Control>n"`.
     public var gtkAccelerator: String {

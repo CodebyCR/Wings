@@ -318,6 +318,10 @@ private let platformDefaultTransport = BridgeTransport.message
 @MainActor private func makeCurrentPlatform() -> any Platform { LinuxPlatform() }
 /// WebKitGTK's message handler doesn't tell which frame or origin sent a message (board card 81).
 private let platformDefaultTransport = BridgeTransport.fetch
+#elseif os(Windows)
+@MainActor private func makeCurrentPlatform() -> any Platform { WindowsPlatform() }
+/// WebView2's `postMessage` has no reply (board card 82).
+private let platformDefaultTransport = BridgeTransport.fetch
 #else
 @MainActor private func makeCurrentPlatform() -> any Platform { UnsupportedPlatform() }
 private let platformDefaultTransport = BridgeTransport.fetch
