@@ -23,12 +23,20 @@ wings.listen("tick", (time) => { $("clock").textContent = time; });
 wings.listen("pong", (pong) => { $("pong").textContent = `${pong.message} (${pong.count})`; });
 $("ping").addEventListener("click", () => wings.emit("ping", { message: "hello swift", count: 1 }));
 
+// One countdown at a time: a second click while it runs would interleave two streams in one output.
 $("countdown").addEventListener("click", async () => {
+  $("countdown").disabled = true;
   $("count").textContent = "";
-  for await (const number of wings.stream("countdown", { from: 5, intervalMs: 400 })) {
-    $("count").textContent += `${number} `;
+  try {
+    for await (const number of wings.stream("countdown", { from: 5, intervalMs: 400 })) {
+      $("count").textContent += `${number} `;
+    }
+    $("count").textContent += "🚀";
+  } catch (error) {
+    $("count").textContent += `✘ ${error.message}`;
+  } finally {
+    $("countdown").disabled = false;
   }
-  $("count").textContent += "🚀";
 });
 
 $("open-second").addEventListener("click", () =>
