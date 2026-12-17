@@ -548,6 +548,27 @@ void wings_win_window_run_script(WingsWinWindow *window, const char *script) {
     window->webview->ExecuteScript(wide.c_str(), nullptr);
 }
 
+void wings_win_window_editing_command(WingsWinWindow *window, const char *command) {
+    if (!window->webview) return;
+    // A key event carrying an editor command, sent through the DevTools protocol: Chromium runs it as
+    // coming from a key binding, so Paste may read the clipboard (document.execCommand may not).
+    std::wstring name;
+    for (const char *c = command; *c; ++c) {
+        if (!((*c >= 'A' && *c <= 'Z') || (*c >= 'a' && *c <= 'z'))) return;
+        name += static_cast<wchar_t>(*c);
+    }
+    std::wstring down = L"{\"type\":\"rawKeyDown\",\"commands\":[\"" + name + L"\"]}";
+    auto ignore = [] {
+        return Callback<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>(
+            [](HRESULT result, LPCWSTR) -> HRESULT {
+                if (FAILED(result)) report("Input.dispatchKeyEvent", result);
+                return S_OK;
+            });
+    };
+    window->webview->CallDevToolsProtocolMethod(L"Input.dispatchKeyEvent", down.c_str(), ignore().Get());
+    window->webview->CallDevToolsProtocolMethod(L"Input.dispatchKeyEvent", L"{\"type\":\"keyUp\"}", ignore().Get());
+}
+
 void wings_win_window_reload(WingsWinWindow *window) {
     if (window->webview) window->webview->Reload();
 }

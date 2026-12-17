@@ -127,6 +127,12 @@ final class WindowsWindow: PlatformWindow {
         if let handle { wings_win_window_reload(handle) }
     }
 
+    /// Editor command ("Copy", "Paste", "SelectAll", "Undo" …) in this window's page, run like a key
+    /// binding: `document.execCommand("paste")` from a script may not read the clipboard in Chromium.
+    func editingCommand(_ command: String) {
+        if let handle { wings_win_window_editing_command(handle, command) }
+    }
+
     func focus() {
         platform.frontWindow = self
         if let handle { wings_win_window_focus(handle) }

@@ -26,6 +26,28 @@ test("has the standard menus and the app's own", async () => {
   assert(menus[0].items.some((i) => i.title.startsWith("Quit") && i.key === "q"), "Quit ⌘Q");
 });
 
+test("the Edit menu copies and pastes in the page", async () => {
+  // Paste must come from the host, not from a page script: Chromium (Windows) refuses execCommand("paste").
+  const text = `wings-${Math.random().toString(36).slice(2)}`;
+  const source = Object.assign(document.createElement("input"), { value: text });
+  const target = document.createElement("input");
+  document.body.append(source, target);
+  try {
+    source.focus();
+    source.select();
+    await host.performMenu("Edit/Copy");
+    target.focus();
+    await host.performMenu("Edit/Paste");
+    await eventually(() => (target.value === text ? true : null), { timeout: 3000 });
+    await host.performMenu("Edit/Select All");
+    await host.performMenu("Edit/Cut");
+    await eventually(() => (target.value === "" ? true : null), { timeout: 3000 });
+  } finally {
+    source.remove();
+    target.remove();
+  }
+});
+
 test("opens a second window with its options", async () => {
   expect("label", await open({ label: "second", path: "/second.html", title: "Second window", minWidth: 320, minHeight: 220, titleBar: "transparent" }), "second");
   const second = await eventually(async () => (await host.windows()).find((w) => w.label === "second"));

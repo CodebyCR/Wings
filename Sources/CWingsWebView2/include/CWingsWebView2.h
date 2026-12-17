@@ -65,6 +65,9 @@ WingsWinWindow *wings_win_window_new(const WingsWinWindowOptions *options, Wings
 void wings_win_window_navigate(WingsWinWindow *window, const char *url);
 void wings_win_window_run_script(WingsWinWindow *window, const char *script);
 void wings_win_window_reload(WingsWinWindow *window);
+/// Editor command in the focused frame as if from a key binding: "Undo", "Redo", "Cut", "Copy", "Paste",
+/// "SelectAll" (letters only).
+void wings_win_window_editing_command(WingsWinWindow *window, const char *command);
 void wings_win_window_set_title(WingsWinWindow *window, const char *title);
 /// Free the results with wings_win_free.
 char *wings_win_window_title(WingsWinWindow *window);

@@ -63,6 +63,14 @@ final class MacPlatform: Platform {
               let index = menu.items.firstIndex(where: { $0.title == parts[1] }) else {
             throw CommandError(code: "no_menu_item", message: "No menu item '\(path)'.")
         }
+        let item = menu.items[index]
+        // Standard items (Copy, Paste …) go to the key window's first responder. An app started by the
+        // page-test runner stays in the background without a key window, so fall back to the front one.
+        if item.target == nil, let action = item.action, NSApp.keyWindow == nil,
+           let responder = NSApp.orderedWindows.first?.firstResponder {
+            NSApp.sendAction(action, to: responder, from: item)
+            return
+        }
         menu.performActionForItem(at: index)
     }
 
