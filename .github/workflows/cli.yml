@@ -12,6 +12,8 @@ on:
       - "Sources/Wings/Testing/**"
       - "JavaScript/wings-mocks.*"
       - "Scripts/test-cli.sh"
+      - "Sources/CWingsWebView2/**"
+      - "Sources/CWingsSupport/**"
       - ".github/workflows/cli.yml"
   workflow_dispatch:
 
@@ -41,6 +43,40 @@ jobs:
           path: .build
           key: spm-cli-${{ runner.os }}-${{ hashFiles('Package.swift') }}-${{ hashFiles('Sources/**') }}
           restore-keys: spm-cli-${{ runner.os }}-${{ hashFiles('Package.swift') }}-
+
+      - name: wings new, build, page specs, tsc, frontend tests
+        env:
+          WINGS_CLI_SKIP_RELEASE: "1"
+        run: Scripts/test-cli.sh
+
+  # The same test on Windows (#58), in Git Bash: wings new → wings build --debug (WebView2Loader.dll from
+  # NuGet, checked) → page specs in WebView2 → tsc → frontend tests. Windows minutes count twice.
+  cli-windows:
+    name: wings new → build → test (Windows)
+    runs-on: windows-2022 # VS 2022, see windows.yml
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+
+      - uses: compnerd/gha-setup-swift@main
+        with:
+          swift-version: swift-6.4.3-release
+          swift-build: 6.4.3-RELEASE
+
+      - name: Cache .build
+        uses: actions/cache@v4
+        with:
+          # Without dependency checkouts: the cache breaks their symlinks on Windows (see windows.yml).
+          path: |
+            .build
+            !.build/checkouts
+            !.build/repositories
+          key: spm-cli-windows-${{ hashFiles('Package.swift') }}-${{ hashFiles('Sources/**') }}
+          restore-keys: spm-cli-windows-${{ hashFiles('Package.swift') }}-
 
       - name: wings new, build, page specs, tsc, frontend tests
         env:

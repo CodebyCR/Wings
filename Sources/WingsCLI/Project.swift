@@ -65,10 +65,20 @@ public struct CLIError: Error, CustomStringConvertible {
 @discardableResult
 func run(_ arguments: [String], in directory: URL, environment: [String: String] = [:], capture: Bool = false) throws -> (status: Int32, output: String) {
     let process = Process()
-    process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-    process.arguments = arguments
+    let fullEnvironment = ProcessInfo.processInfo.environment.merging(environment) { $1 }
+    if HostSystem.isWindows {
+        // No /usr/bin/env: find the program ourselves. CreateProcess runs .cmd files (npm) via cmd.exe.
+        guard let name = arguments.first, let program = HostSystem.findExecutable(name, environment: fullEnvironment) else {
+            throw CLIError("\(arguments.first ?? "") not found (searched PATH)")
+        }
+        process.executableURL = program
+        process.arguments = Array(arguments.dropFirst())
+    } else {
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.arguments = arguments
+    }
     process.currentDirectoryURL = directory
-    process.environment = ProcessInfo.processInfo.environment.merging(environment) { $1 }
+    process.environment = fullEnvironment
     let pipe = Pipe()
     if capture {
         process.standardOutput = pipe

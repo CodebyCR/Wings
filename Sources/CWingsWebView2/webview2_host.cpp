@@ -414,7 +414,7 @@ int wings_win_init(const char *scheme, char **error) {
     std::wstring loaderPath = std::wstring(path) + L"\\WebView2Loader.dll";
     HMODULE loader = LoadLibraryW(loaderPath.c_str());
     if (!loader) loader = LoadLibraryW(L"WebView2Loader.dll");
-    if (!loader) return fail("WebView2Loader.dll not found next to the executable (run Scripts/windows/fetch-webview2.ps1)");
+    if (!loader) return fail("WebView2Loader.dll not found next to the executable (`wings dev`, `wings build [--debug]` and `wings bundle` put it there; in the Wings repository: Scripts/windows/fetch-webview2.ps1 -Copy <folder>)");
     auto create = reinterpret_cast<CreateEnvironmentFunction>(GetProcAddress(loader, "CreateCoreWebView2EnvironmentWithOptions"));
     if (!create) return fail("WebView2Loader.dll has no CreateCoreWebView2EnvironmentWithOptions");
 

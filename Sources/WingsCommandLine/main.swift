@@ -4,7 +4,7 @@
 //   wings dev        run with live reload (in a project folder)
 //   wings types      regenerate wings.d.ts from the shared module
 //   wings build      release build
-//   wings bundle     signed .app in dist/
+//   wings bundle     signed .app in dist/ (Windows: a folder)
 
 import CWingsSupport
 import Foundation
@@ -17,9 +17,11 @@ let usage = """
                     create a project (Wings from GitHub, or from a local checkout)
       dev           run the app with live reload (frontend: reload; Swift: rebuild + restart)
       types         regenerate wings.d.ts from the shared module
-      build         release build of the app
+      build [--debug]
+                    release build of the app (--debug: debug build, e.g. before `swift run`)
       bundle [--sign <identity>] [--output <folder>]
-                    signed macOS app in dist/ (ad hoc unless an identity is given)
+                    signed macOS app in dist/ (ad hoc unless an identity is given);
+                    on Windows a folder dist/<Name>/ with the .exe, WebView2Loader.dll and resources
 
     """
 
@@ -44,7 +46,7 @@ do {
         let parent = option("--in", in: &arguments).map { URL(fileURLWithPath: $0, relativeTo: here) } ?? here
         guard let name = arguments.first else { throw CLIError("wings new needs a project name.\n\n\(usage)") }
         let wings: WingsDependency = wingsPath.map {
-            .path(URL(fileURLWithPath: $0, relativeTo: here).standardizedFileURL.path)
+            .local(URL(fileURLWithPath: $0, relativeTo: here).standardizedFileURL)
         } ?? .github
         let root = try NewProject.create(name: name, template: template, wings: wings, in: parent.standardizedFileURL)
         print("""
@@ -59,7 +61,8 @@ do {
     case "types":
         try Commands.types(root: here, config: try ProjectConfig.load(from: here))
     case "build":
-        try Commands.build(root: here, config: try ProjectConfig.load(from: here))
+        let debug = arguments.contains("--debug")
+        try Commands.build(root: here, config: try ProjectConfig.load(from: here), release: !debug)
     case "bundle":
         let identity = option("--sign", in: &arguments)
         let output = option("--output", in: &arguments).map { URL(fileURLWithPath: $0, relativeTo: here).standardizedFileURL }
