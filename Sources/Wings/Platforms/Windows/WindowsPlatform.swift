@@ -68,11 +68,8 @@ final class WindowsPlatform: Platform {
     func installMenus(appName: String, menus: [AppMenu], emit: @escaping @MainActor (String) -> Void) {
         bar = StandardMenus.build(appName: appName, menus: menus, emit: emit, actions: StandardMenuActions(
             quit: { [weak self] in self?.quit() },
-            // execCommand for the menu items; the keys themselves stay with WebView2 (see below).
-            editingCommand: { [weak self] command in
-                let name = command == "SelectAll" ? "selectAll" : command.lowercased()
-                self?.targetWindow?.runScript("document.execCommand(\(String(reflecting: name)))")
-            },
+            // Editor commands for the menu items; the keys themselves stay with WebView2 (see below).
+            editingCommand: { [weak self] command in self?.targetWindow?.editingCommand(command) },
             minimize: { [weak self] in self?.targetWindow?.minimize() },
             close: { [weak self] in self?.targetWindow?.close() }
         ))

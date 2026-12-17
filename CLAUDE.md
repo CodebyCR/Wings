@@ -312,7 +312,8 @@ Größen (ohne Debug-Infos): reine Standardbibliothek 5,7 MB, `FoundationEssenti
   `WebResourceRequested` mit Deferral. WebView2 fügt Dokumentstart-Skripte auch in iframes ein → Bridge-Script bricht
   in iframes ab. Code aus `ExecuteScript` (Seiten-Specs) ist von der CSP ausgenommen → `csp.js` prüft `eval` nach
   `await sleep(0)`. Abgebrochene iframe-Navigationen zeigen Chromiums Fehlerseite (fremde Herkunft). Edit-Kürzel
-  (Strg+C …) behandelt WebView2 selbst, eigene Kürzel über `AcceleratorKeyPressed`. Iterieren ohne PR (sonst läuft die
+  (Strg+C …) behandelt WebView2 selbst, eigene Kürzel über `AcceleratorKeyPressed`. Bearbeiten-Menü per DevTools-Protokoll (`Input.dispatchKeyEvent` mit `commands`):
+  `document.execCommand("paste")` aus einem Skript darf in Chromium die Zwischenablage nicht lesen (#56). Iterieren ohne PR (sonst läuft die
   macOS-CI mit): `windows.yml` vorübergehend auf Pushes des Branches auslösen, vor dem PR zurücknehmen.
 - WebKits Hilfsprozesse erben stdout des Kindprozesses: der Seiten-Testläufer liest nur bis zur Ergebniszeile,
   nicht bis EOF (sonst hängt er unter Linux).

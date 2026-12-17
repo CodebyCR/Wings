@@ -68,7 +68,7 @@ Prüfungen, die nur ein Toolkit kann (Titelleisten-Stile gibt es nur auf macOS).
   Navigation), `csp.js` (`eval`, Inline-Skripte, Violation-Event), `events.js` (JS → Swift, Namensregel),
   `binary.js` (alle Body-Arten, 32 MB, Bild verarbeiten, Fehlercodes, Schlüssel), Reihenfolge von 200 schnellen Events in `events.js`,
   `windows.js` (Fenster öffnen mit Optionen, gezielte und Broadcast-Events, Menüs und Kürzel, Menü-Events ans
-  vorderste Fenster, Links mit `target="_blank"`, Transparenz, Schließen), `streams.js` (bis zum Ende, `break`/Exception schließen in Swift – geprüft mit `host.openStreams()`,
+  vorderste Fenster, Copy/Paste über das Bearbeiten-Menü, Links mit `target="_blank"`, Transparenz, Schließen), `streams.js` (bis zum Ende, `break`/Exception schließen in Swift – geprüft mit `host.openStreams()`,
   Fehler mittendrin und beim Start, parallel, `next()` ohne `await`).
 - Nicht automatisch testbar: Abbruch per `FinalizationRegistry` (GC lässt sich in der Seite nicht erzwingen)
   und per Neuladen (beendet den Spec-Kontext); die Swift-Seite (`cancelAll`) ist unit-getestet.
