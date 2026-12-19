@@ -40,20 +40,23 @@ public enum Commands {
 
     // MARK: build
 
-    /// Release build: types (JS) or the optimized Wasm frontend (Swift), then the host app.
-    public static func build(root: URL, config: ProjectConfig) throws {
+    /// Release build: types (JS) or the optimized Wasm frontend (Swift), then the host app. With
+    /// `release: false` a debug build (frontend without wasm-opt), e.g. for page tests with `swift run`.
+    /// On Windows WebView2Loader.dll is put next to the executable.
+    public static func build(root: URL, config: ProjectConfig, release: Bool = true) throws {
         try types(root: root, config: config)
         if config.frontend.kind == "swift" {
-            print("building the frontend (WebAssembly, optimized) …")
-            try WasmFrontend.build(root: root, config: config, optimize: true)
+            print("building the frontend (WebAssembly\(release ? ", optimized" : "")) …")
+            try WasmFrontend.build(root: root, config: config, optimize: release)
         }
-        print("building \(config.app) (release) …")
-        guard try run(["swift", "build", "-c", "release", "--product", config.app], in: root).status == 0 else {
+        print("building \(config.app) (\(release ? "release" : "debug")) …")
+        guard try run(["swift", "build"] + (release ? ["-c", "release"] : []) + ["--product", config.app], in: root).status == 0 else {
             throw CLIError("swift build failed")
         }
-        let bin = try run(["swift", "build", "-c", "release", "--show-bin-path"], in: root, capture: true).output
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        print("built \(bin)/\(config.app) – `wings bundle` makes a signed .app of it")
+        let bin = try binPath(root: root, release: release)
+        try WebView2Loader.install(into: bin)
+        let product = HostSystem.nativePath(bin.appending(path: HostSystem.executableName(config.app)))
+        print("built \(product)\(release ? " – `wings bundle` makes \(HostSystem.isWindows ? "a folder to ship" : "a signed .app") of it" : "")")
     }
 
     // MARK: dev
@@ -75,7 +78,7 @@ public enum Commands {
             try buildFrontend(root: root, config: config)
         }
         var app = try buildAndStart(root: root, config: config, frontend: frontend)
-        installInterruptHandler { app?.terminate() }
+        HostSystem.onInterrupt { app?.terminate() }
 
         var sharedSnapshot = SourceSnapshot.take([shared], extensions: ["swift"])
         var hostSnapshot = SourceSnapshot.take([hostSources], extensions: ["swift"], excluding: [frontend])
@@ -132,34 +135,21 @@ public enum Commands {
     private static func buildAndStart(root: URL, config: ProjectConfig, frontend: URL) throws -> Process? {
         let started = Date()
         guard try run(["swift", "build", "--product", config.app], in: root).status == 0 else { return nil }
-        let bin = try run(["swift", "build", "--show-bin-path"], in: root, capture: true).output
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let bin = try binPath(root: root, release: false)
+        try WebView2Loader.install(into: bin)
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: bin).appending(path: config.app)
-        process.environment = ProcessInfo.processInfo.environment.merging(["WINGS_DEV_FRONTEND": frontend.path]) { $1 }
+        process.executableURL = bin.appending(path: HostSystem.executableName(config.app))
+        process.environment = ProcessInfo.processInfo.environment.merging(["WINGS_DEV_FRONTEND": HostSystem.nativePath(frontend)]) { $1 }
         try process.run()
         print("wings dev: \(config.app) started (\(Int(Date().timeIntervalSince(started) * 1000)) ms build)")
         return process
     }
 
-    /// Ctrl-C ends the app too. The watch loop blocks the main thread, so the signal is handled on a
-    /// background queue.
-    private static func installInterruptHandler(_ stop: @escaping () -> Void) {
-        #if os(Windows)
-        // No signal sources on Windows; `wings dev` there is untested so far (board card).
-        #else
-        signal(SIGINT, SIG_IGN)
-        let source = DispatchSource.makeSignalSource(signal: SIGINT, queue: .global())
-        source.setEventHandler {
-            stop()
-            exit(0)
-        }
-        source.resume()
-        interruptSource = source
-        #endif
+    /// SwiftPM's output folder for the configuration.
+    static func binPath(root: URL, release: Bool) throws -> URL {
+        let output = try run(["swift", "build"] + (release ? ["-c", "release"] : []) + ["--show-bin-path"], in: root, capture: true).output
+        // The path is the last line (SwiftPM may print notes before it).
+        let path = output.split(whereSeparator: \.isNewline).last.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
+        return URL(fileURLWithPath: path, isDirectory: true)
     }
 }
-
-#if !os(Windows)
-nonisolated(unsafe) private var interruptSource: DispatchSourceSignal?
-#endif

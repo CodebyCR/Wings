@@ -1,8 +1,9 @@
 # Fetches the Microsoft Edge WebView2 SDK (NuGet, BSD-3-Clause) for the Windows host:
-#   headers  -> Sources/CWingsWebView2/vendor/ (not checked in)
 #   loader   -> WebView2Loader.dll into each folder given with -Copy (next to the executable)
-# Usage: pwsh Scripts/windows/fetch-webview2.ps1 [-Copy .build/debug]
-param([string[]]$Copy = @())
+#   headers  -> Sources/CWingsWebView2/vendor/ with -Headers (checked in; only when updating the SDK)
+# Usage: pwsh Scripts/windows/fetch-webview2.ps1 [-Copy .build/debug] [-Headers]
+# `wings dev` / `wings build` put the loader next to a project's executable themselves.
+param([string[]]$Copy = @(), [switch]$Headers)
 $ErrorActionPreference = 'Stop'
 $Version = '1.0.4402.50'
 $Sha256 = 'ce932a5fc2e49a050839434eec3d31f8ff0b7cb8e2ffcc79cb541b256f4b1f2b'
@@ -18,13 +19,16 @@ if (-not (Test-Path (Join-Path $cache 'build'))) {
     Expand-Archive -Path $package -DestinationPath $cache -Force
 }
 
-$vendor = Join-Path $root 'Sources/CWingsWebView2/vendor'
-New-Item -ItemType Directory -Force -Path $vendor | Out-Null
-Copy-Item (Join-Path $cache 'build/native/include/*.h') $vendor -Force
+if ($Headers) {
+    $vendor = Join-Path $root 'Sources/CWingsWebView2/vendor'
+    Copy-Item (Join-Path $cache 'build/native/include/*.h') $vendor -Force
+    Copy-Item (Join-Path $cache 'LICENSE.txt') $vendor -Force
+    Write-Host "WebView2 SDK $Version`: headers in $vendor"
+}
 
 $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
 foreach ($folder in $Copy) {
     New-Item -ItemType Directory -Force -Path $folder | Out-Null
     Copy-Item (Join-Path $cache "build/native/$arch/WebView2Loader.dll") $folder -Force
+    Write-Host "WebView2Loader.dll ($arch) -> $folder"
 }
-Write-Host "WebView2 SDK $Version ($arch): headers in $vendor"

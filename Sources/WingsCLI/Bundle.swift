@@ -88,10 +88,12 @@ public enum AppBundler {
             print("warning: no bundle.identifier in wings.json; using \(defaultIdentifier(config.app))")
         }
         try Commands.build(root: root, config: config)
-        let bin = URL(fileURLWithPath: try run(["swift", "build", "-c", "release", "--show-bin-path"], in: root, capture: true)
-            .output.trimmingCharacters(in: .whitespacesAndNewlines))
+        let bin = try Commands.binPath(root: root, release: true)
 
         let dist = output ?? root.appending(path: "dist")
+        if HostSystem.isWindows {
+            return try windowsFolder(bin: bin, dist: dist, config: config, settings: settings)
+        }
         let app = dist.appending(path: "\(settings.displayName ?? config.app).app")
         let contents = app.appending(path: "Contents")
         let manager = FileManager.default
@@ -122,6 +124,25 @@ public enum AppBundler {
         }.reduce(0, +)) ?? 0
         print("bundled \(app.path) (\(size / 1024) KB)")
         return app
+    }
+
+    /// Windows: dist/<Name>/ with the executable, WebView2Loader.dll and every SwiftPM resource folder
+    /// (`*.resources`, found next to the executable). Ready to zip; an installer is a separate step.
+    static func windowsFolder(bin: URL, dist: URL, config: ProjectConfig, settings: ProjectConfig.BundleSettings) throws -> URL {
+        let folder = dist.appending(path: settings.displayName ?? config.app)
+        let manager = FileManager.default
+        try? manager.removeItem(at: folder)
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        let exe = HostSystem.executableName(config.app)
+        try manager.copyItem(at: bin.appending(path: exe), to: folder.appending(path: exe))
+        try WebView2Loader.install(into: folder)
+        for name in try manager.contentsOfDirectory(atPath: bin.path) where name.hasSuffix(".resources") {
+            try manager.copyItem(at: bin.appending(path: name), to: folder.appending(path: name))
+        }
+        if settings.icon != nil { print("warning: bundle.icon isn't applied on Windows yet (the .exe keeps the default icon)") }
+        if settings.signIdentity != nil { print("warning: signing isn't supported on Windows yet") }
+        print("bundled \(HostSystem.nativePath(folder)) – zip it, or run \(exe) from it")
+        return folder
     }
 
     /// .icns copied as is; a .png becomes an iconset (sips) and then an .icns (iconutil).

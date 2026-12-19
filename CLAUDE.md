@@ -45,7 +45,7 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `NavigationPolicy` + `ContentSecurityPolicy`, `DevServer` (Dev-Modus), `EventHub` (Events JS → Swift), `StreamTable` (Streams), `BinaryIPC` (`wings://ipc`: Bridge-Nachrichten per fetch + Binär-Commands), `IPCEndpoint` (Annahme aller Aufrufe, Event-Reihenfolge), `BridgeMessage` (Wire-Format, `BridgeTransport`), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
 | `Sources/Wings/Host` | `Platform`/`PlatformWindow`/`PlatformWindowDelegate`/`WebViewSetup` (Naht zum Toolkit), `WingsApp` (App, Fenster-Verwaltung, Test-Hooks), `WingsWindow` (je Fenster Bridge, Scheme, Streams), `AppScheme` (beantwortet alle `wings://`-Requests), `WindowOptions`, `AssetResolver`, `StandardOutput` | **plattformunabhängig**, baut und testet unter Linux |
 | `Sources/Wings/Platforms` | `macOS/` (`MacPlatform`: NSApplication, Menüleiste, Test-Hooks; `MacWindow`: NSWindow + WKWebView + Script-/Scheme-/Navigation-Handler; `MenuBar`), `Linux/` (`LinuxPlatform`: GtkApplication, GMenu-Menüleiste mit Accelerators, Scheme auf WebKits Default-Kontext; `LinuxWindow`: GtkApplicationWindow + WebKitWebView, Scheme-Requests per Web-View geroutet, `decide-policy`, JS über `call_async_javascript_function`), `Windows/` (`WindowsPlatform`: Win32-Loop über die C-API, `StandardMenus` als Win32-Menüs; `WindowsWindow`: WebView2 über `CWingsWebView2`, Scheme-Requests, Navigation, `evaluate` per `postMessage` mit Token), `UnsupportedPlatform` (sonstige Plattformen) | je Plattform nur Bytes und Ereignisse durchreichen |
-| `Sources/CWingsWebView2` | Windows: C++ über Win32 + WebView2 (COM, WRL) hinter einer C-API (`CWingsWebView2.h`); Header aus `vendor/` (`Scripts/windows/fetch-webview2.ps1`, nicht eingecheckt), `WebView2Loader.dll` wird zur Laufzeit neben der exe geladen | nur unter `_WIN32` kompiliert |
+| `Sources/CWingsWebView2` | Windows: C++ über Win32 + WebView2 (COM, WRL) hinter einer C-API (`CWingsWebView2.h`); SDK-Header eingecheckt in `vendor/` (BSD-3, Version in `vendor/README.md`), `WebView2Loader.dll` wird zur Laufzeit neben der exe geladen (legt die CLI dorthin) | nur unter `_WIN32` kompiliert |
 | `Sources/CWebKitGTK`, `Sources/CWingsGTK` | Linux: System-Bibliothek `webkitgtk-6.0` (pkg-config) und C-Glue (Dispatch-Hauptqueue in der GLib-Schleife, `g_signal_connect`); auf anderen Plattformen leer | nur `.when(platforms: [.linux])` |
 | `Sources/CWingsSupport` | C-Helfer: `stdout` zeilenweise puffern/flushen (Glibcs `stdout` ist für Swift 6 eine unsichere globale Variable) | |
 | `Sources/Wings/Testing` | `PageTestRunner` + `page-test-harness.js` (Seiten-Testläufer) | nur Foundation |
@@ -203,7 +203,13 @@ und Node-Tests mit `wings-mocks.js` (Kopie in `Sources/WingsCLI/Resources`, Test
 Wings per GitHub-URL (`branch: "main"`, Repo wird öffentlich) oder lokalem Pfad (Paket-Identität = Ordnername).
 `wings.json` beschreibt das Projekt. `wings dev`: App mit `WINGS_DEV_FRONTEND`, beobachtet Shared (→ Typen neu,
 Neubau, Neustart) und Host-Quellen (→ Neubau, Neustart); Ctrl-C beendet auch die App. `wings build`: Release.
-Ende-zu-Ende: `Scripts/test-cli.sh` (Workflow `cli.yml`, pfadgefiltert, ohne Release-Build).
+Ende-zu-Ende: `Scripts/test-cli.sh` (Workflow `cli.yml`, pfadgefiltert, ohne Release-Build; macOS und Windows).
+**CLI unter Windows (#58):** `run` sucht Programme selbst über `PATH`/`PATHEXT` (kein `/usr/bin/env`; `.cmd` wie
+`npm.cmd` startet `CreateProcess` über cmd.exe), `.exe`-Namen und native Pfade (`HostSystem`). `wings dev/build/bundle`
+legen `WebView2Loader.dll` neben die exe (`WebView2Loader`: NuGet-Paket per System-`curl.exe`/`tar.exe`, eigenes SHA-256,
+Cache `%LOCALAPPDATA%\Wings\webview2-<version>`). Strg-C über `SetConsoleCtrlHandler`. `wings build --debug`: Debug-Build
+samt DLL (vor `swift run`). `wings bundle` unter Windows: Ordner `dist/<Name>/` (exe, DLL, `*.resources`), kein Icon/Signieren.
+SDK-Version an drei Stellen gleich halten (Unit-Test): `fetch-webview2.ps1`, `WebView2Loader.swift`, `vendor/README.md`.
 **Swift-Vorlage (#13 Teil 2):** `--template swift` – Host-Paket (`<Name>Shared` als Bibliotheksprodukt, `Web/` als
 Ressource) + `Frontend/`-Paket (ElementaryUI, `WingsClient`, `<Name>Shared` per `path: ".."`) + `.swift-version`.
 `wings.json`: `frontend.kind = swift`, `package`, `product`, kein `types`. `WasmFrontend` (CLI) baut wie das

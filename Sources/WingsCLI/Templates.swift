@@ -15,10 +15,15 @@ public enum WingsDependency: Equatable, Sendable {
 
     static let url = "https://github.com/CodebyCR/Wings"
 
+    /// A local checkout, written as the system writes paths (`C:\…` on Windows).
+    public static func local(_ folder: URL) -> WingsDependency {
+        .path(HostSystem.nativePath(folder))
+    }
+
     var packageLine: String {
         switch self {
         case .github: #".package(url: "\#(Self.url)", branch: "main")"#
-        case .path(let path): #".package(path: "\#(path)")"#
+        case .path(let path): #".package(path: "\#(HostSystem.swiftStringLiteral(path))")"#
         }
     }
 
@@ -205,7 +210,8 @@ enum Templates {
             ```sh
             wings dev          # build the frontend, run with live reload (Swift changes rebuild in seconds)
             wings build        # release build (optimized frontend + host)
-            wings bundle       # signed {{Name}}.app in dist/
+            wings bundle       # signed {{Name}}.app in dist/ (Windows: folder dist/{{Name}}/)
+            wings build --debug                  # debug build (on Windows also puts WebView2Loader.dll next to the .exe)
             WINGS_SELFTEST=1 swift run {{Name}}   # page tests in the real webview (after a build)
             ```
 
@@ -413,7 +419,8 @@ enum Templates {
             wings dev          # run with live reload (frontend: reload; Swift: rebuild + restart)
             wings types        # regenerate Sources/{{Name}}/Frontend/wings.d.ts from {{Name}}Shared
             wings build        # release build
-            wings bundle       # signed {{Name}}.app in dist/ (bundle settings in wings.json)
+            wings bundle       # signed {{Name}}.app in dist/ (Windows: folder dist/{{Name}}/; settings in wings.json)
+            wings build --debug                            # debug build (Windows: also WebView2Loader.dll next to the .exe)
             WINGS_SELFTEST=1 swift run {{Name}}              # page tests in the real webview (Tests/PageSpecs)
             cd Tests/Frontend && npm install && npm test     # frontend tests without the host (wings-mocks.js)
             ```

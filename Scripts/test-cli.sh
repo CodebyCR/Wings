@@ -4,6 +4,7 @@
 # its frontend against the generated wings.d.ts, runs its frontend tests without the host (Node) and
 # makes a signed .app with `wings bundle` and runs the page specs from inside it (skipped with
 # WINGS_CLI_SKIP_RELEASE=1: a cold release build compiles swift-syntax, ~2 min on an M4, much longer on CI).
+# Runs on Windows too, in Git Bash (workflow cli.yml); `wings bundle` makes a folder there instead of an .app.
 #
 #   Scripts/test-cli.sh           # JavaScript template (also in CI, workflow cli.yml)
 #   Scripts/test-cli.sh --swift   # Swift template: needs swiftly + the Wasm SDK; cold ~5 min, local only
@@ -25,7 +26,7 @@ if [ "${1:-}" = "--swift" ]; then
   step "wings build (Wasm frontend + host, release)"
   "$WINGS" build | tail -2
   step "page specs (real webview)"
-  swift build -q
+  "$WINGS" build --debug | tail -1
   WINGS_SELFTEST=1 WINGS_PAGE_TIMEOUT=60 swift run -q CliSwift
   step done
   echo "CLI (Swift template) OK"
@@ -34,8 +35,8 @@ fi
 
 "$WINGS" new CliCheck --wings-path "$ROOT" --in "$TMP" >/dev/null
 cd "$TMP/CliCheck"
-step build
-swift build -q
+step "wings build --debug"
+"$WINGS" build --debug | tail -1
 step "page specs (real webview)"
 WINGS_SELFTEST=1 WINGS_PAGE_TIMEOUT=60 swift run -q CliCheck
 step "frontend type check (tsc)"
@@ -50,9 +51,17 @@ if [ "${WINGS_CLI_SKIP_RELEASE:-0}" = "1" ]; then
   echo "(release build and bundle skipped)"
 else
   "$WINGS" bundle | tail -2
-  APP="dist/CliCheck.app"
-  codesign --verify --deep --strict "$APP"
-  step "page specs from inside the .app"
-  WINGS_SELFTEST=1 WINGS_PAGE_TIMEOUT=60 "$APP/Contents/MacOS/CliCheck"
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+      APP="dist/CliCheck"
+      [ -f "$APP/WebView2Loader.dll" ] || { echo "WebView2Loader.dll missing in $APP"; exit 1; }
+      step "page specs from the bundled folder"
+      WINGS_SELFTEST=1 WINGS_PAGE_TIMEOUT=60 "$APP/CliCheck.exe" ;;
+    *)
+      APP="dist/CliCheck.app"
+      codesign --verify --deep --strict "$APP"
+      step "page specs from inside the .app"
+      WINGS_SELFTEST=1 WINGS_PAGE_TIMEOUT=60 "$APP/Contents/MacOS/CliCheck" ;;
+  esac
 fi
 step done; echo "CLI OK"
