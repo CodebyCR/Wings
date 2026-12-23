@@ -96,8 +96,8 @@ JSON/Base64 (docs/BENCHMARKS.md).
 - Linux-Host mit WebKitGTK (inkl. CI im Container) → **erledigt (#17)**: GTK 4 + WebKitGTK 6.0, Transport fetch,
   Menüs (GMenu), alle 43 Seiten-Specs grün unter Xvfb (lokal Apple `container`, CI `linux.yml`)
 - Windows-Host mit WebView2 → **erledigt als Spike (#18)**: Win32 + WebView2 über eine C++-Schicht, Transport fetch,
-  Menüs; Seiten-Specs grün auf dem GitHub-Runner (`grayscale` der Demo noch ohne Bildbibliothek). Auf echtem
-  Windows 11 noch ungetestet.
+  Menüs; Seiten-Specs grün auf dem GitHub-Runner (`grayscale` der Demo noch ohne Bildbibliothek). Am 17.12.2026 auf
+  Windows 11 (Build 26100) geprüft: alle Specs grün, Fenster, Menüs und Kürzel von Hand ok; Offenes auf Karte 112.
 
 **Stand 2026-12-15: M4 erledigt (macOS, Linux, Windows).**
 

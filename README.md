@@ -10,8 +10,7 @@
 Wings puts your HTML/CSS/JS (or Swift compiled to WebAssembly) into the **system webview**
 (WKWebView on macOS, WebKitGTK on Linux, WebView2 on Windows — no bundled Chromium) and lets the page call typed Swift commands.
 
-> **Early prototype.** There is no tagged release yet and the API can still change. Windows is only tested on
-> the CI runner so far.
+> **Early prototype.** There is no tagged release yet and the API can still change.
 
 ```swift
 let app = WingsApp(frontend: frontendFolder, options: WindowOptions(title: "My App"))
@@ -114,7 +113,7 @@ Runs on **macOS** (15+), **Linux** (GTK 4 + WebKitGTK 6.0, e.g. Ubuntu 24.04+) a
 - [x] Typed Swift client in the Wasm frontend (`WingsClient`: `try await Wings.invoke(…)`, events as `AsyncStream`)
 - [x] Host behind a `Platform` protocol; bridge messages over the webview's message handler or `fetch("wings://ipc/")`
 - [x] Linux host (GTK 4 + WebKitGTK 6.0): windows, menus, all page specs green under Xvfb
-- [x] Windows host (Win32 + WebView2): windows, menus, page specs green on the CI runner
+- [x] Windows host (Win32 + WebView2): windows, menus, page specs green on the CI runner and on Windows 11
 - [x] CLI on Windows (`wings bundle` makes a folder there)
 - [ ] Linux packaging (`wings bundle`), Windows installer
 - [ ] Plugins (dialogs, file system, tray), notarization

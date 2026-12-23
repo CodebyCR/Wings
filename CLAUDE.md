@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (öffentlich, Apache 2.0), Branch `main` (geschützt: nur per PR, Checks macOS/Linux/Windows müssen grün sein – Job-Namen nicht umbenennen, sie sind als Pflicht-Checks eingetragen)
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: M5 (Plugins & Release)** (M1–M4 erledigt; Windows-Host als Spike: auf echtem Windows 11 noch ungetestet)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: M5 (Plugins & Release)** (M1–M4 erledigt; Windows-Host als Spike: am 17.12.2026 auf Windows 11 geprüft, Offenes auf Karte 112)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
