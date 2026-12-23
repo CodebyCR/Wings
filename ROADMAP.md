@@ -106,5 +106,5 @@ JSON/Base64 (docs/BENCHMARKS.md).
   (macOS/Windows) → **erledigt (#19)**; Tray unter Linux bewusst nicht (GTK 4 hat keins)
 - Updater → **erledigt für macOS (#20)**: eigener signierter Feed statt Sparkle (keine Abhängigkeit, später auch für Windows);
   offen: Windows
-- Doku-Seite und Beispiel-App (z. B. Markdown-Viewer)
-- Release 0.1
+- Doku-Seite (DocC, `Scripts/build-docs.sh`) und Beispiel-App (`Examples/MarkdownViewer`) → **erledigt (#21)**
+- Release 0.1: vorbereitet, Ablauf in `docs/RELEASING.md`; danach die CLI über Homebrew und winget

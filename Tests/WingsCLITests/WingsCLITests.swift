@@ -32,11 +32,18 @@ struct WingsCLITests {
             #expect(files["Sources/NotesShared/NotesAPI.swift"]?.contains("public protocol NotesAPI: Sendable") == true)
         }
         let github = try NewProject.files(name: "Notes", template: "js", wings: .github)["Package.swift"]!
-        #expect(github.contains(#".package(url: "https://github.com/CodebyCR/Wings", branch: "main")"#))
+        #expect(github.contains(#".package(url: "https://github.com/CodebyCR/Wings", .upToNextMinor(from: "\#(WingsVersion.current)"))"#))
         #expect(github.contains(#".product(name: "Wings", package: "Wings")"#))
         let local = try NewProject.files(name: "Notes", template: "js", wings: .path("/Users/x/code/WingsCheckout"))["Package.swift"]!
         #expect(local.contains(#".package(path: "/Users/x/code/WingsCheckout")"#))
         #expect(local.contains(#".product(name: "Wings", package: "WingsCheckout")"#)) // identity = folder name
+    }
+
+    /// The changelog names the release that new projects ask for.
+    @Test func changelogHasTheCurrentVersion() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let changelog = try String(contentsOf: root.appending(path: "CHANGELOG.md"), encoding: .utf8)
+        #expect(changelog.contains("\n## \(WingsVersion.current)"))
     }
 
     @Test func swiftTemplateHasAFrontendPackageAndNoMocks() throws {

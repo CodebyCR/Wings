@@ -55,6 +55,8 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | `Sources/WingsDemo` | Demo-App, Frontend in `Frontend/` | |
 | `Tools/demo-dev-server` | Vite für das Demo-Frontend (Dev-Modus), `node_modules` ignoriert | Cache in `node_modules/.vite` |
 | `Examples/WasmProbe` | Kleinstes Paket für Swift → Wasm (Codable, async), eigenes `Package.swift` | `Scripts/wasm-check.sh` |
+| `Examples/MarkdownViewer` | Beispiel-App wie aus `wings new`, plus `MarkdownCore` (swift-markdown → HTML, offene Datei) | Tests: `swift test`, `WINGS_SELFTEST=1 swift run MarkdownViewer`; CI `examples.yml` |
+| `Sources/Wings/Wings.docc` | Anleitungen für Nutzer (Englisch); `Scripts/build-docs.sh [--preview]`, CI `docs.yml` | Neues Feature: Artikel dort ergänzen, die README verweist nur |
 | `Examples/ElementaryCounter` | `Shared` (gemeinsame Typen), `Frontend` (ElementaryUI → Wasm, volles SDK), `Host` (Wings-App, lädt `Web/` oder `WebJS/`), `PageSpecs`, `PageBenchmarks` | `Web/app/` wird erzeugt, nicht eingecheckt |
 | `JavaScript/` | `wings-mocks.js` (+ `.d.ts`): Frontends ohne Host testen; Node-Tests (`npm test`, happy-dom) | läuft in CI |
 | `Benchmarks/` | Tauris Bench-Szenarien als Wings-Apps + `bench_ipc`; Ergebnisse in `Benchmarks/results/` | eigenes Paket, `.data/` ignoriert |

@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "useUnknownInCatchVariables": false
+  },
+  "include": [
+    "../../Examples/MarkdownViewer/Sources/MarkdownViewer/Frontend/app.js",
+    "../../Examples/MarkdownViewer/Sources/MarkdownViewer/Frontend/*.d.ts"
+  ]
+}

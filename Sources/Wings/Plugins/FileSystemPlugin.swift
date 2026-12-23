@@ -22,7 +22,10 @@ public struct FileSystemPlugin: WingsPlugin {
         public var url: URL
         public var access: FileAccess
 
-        /// - Parameter name: how pages address it: `"notes"` → `$notes/…`.
+        /// - Parameters:
+        ///   - name: how pages address it: `"notes"` → `$notes/…`.
+        ///   - url: the folder.
+        ///   - access: whether pages may change it, too.
         public init(_ name: String, at url: URL, access: FileAccess = .read) {
             self.name = name
             self.url = url

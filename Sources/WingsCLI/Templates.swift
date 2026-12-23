@@ -8,7 +8,7 @@
 import Foundation
 
 public enum WingsDependency: Equatable, Sendable {
-    /// `.package(url: "https://github.com/CodebyCR/Wings", branch: "main")`
+    /// The release this CLI belongs to: `.package(url: …, .upToNextMinor(from: "0.1.0"))`
     case github
     /// A local checkout (`--wings-path`).
     case path(String)
@@ -22,7 +22,7 @@ public enum WingsDependency: Equatable, Sendable {
 
     var packageLine: String {
         switch self {
-        case .github: #".package(url: "\#(Self.url)", branch: "main")"#
+        case .github: #".package(url: "\#(Self.url)", .upToNextMinor(from: "\#(WingsVersion.current)"))"#
         case .path(let path): #".package(path: "\#(HostSystem.swiftStringLiteral(path))")"#
         }
     }
