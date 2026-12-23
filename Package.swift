@@ -82,8 +82,9 @@ let package = Package(
         .target(
             name: "WingsCLI",
             dependencies: ["WingsTypeGen", "WingsUpdateFormat"],
-            // Copies of JavaScript/wings-mocks.* for new projects (WingsCLITests checks they match).
-            resources: [.copy("Resources/wings-mocks.js"), .copy("Resources/wings-mocks.d.ts")]
+            // Copies of JavaScript/wings-mocks.* for new projects (WingsCLITests checks they match). In the
+            // code, not in a bundle: package managers install `wings` as a single file.
+            resources: [.embedInCode("Resources/wings-mocks.js"), .embedInCode("Resources/wings-mocks.d.ts")]
         ),
         // Target name differs from the product: "wings" would clash with Sources/Wings on
         // case-insensitive file systems (macOS default).

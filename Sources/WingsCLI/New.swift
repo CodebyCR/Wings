@@ -40,12 +40,8 @@ public enum NewProject {
         }
         guard template == "js" else { return files }
         // The mocks for frontend tests, as shipped with this CLI.
-        for resource in ["wings-mocks.js", "wings-mocks.d.ts"] {
-            guard let url = Bundle.module.url(forResource: resource, withExtension: nil) else {
-                throw CLIError("\(resource) is missing from the CLI bundle.")
-            }
-            files["Tests/Frontend/\(resource)"] = try String(contentsOf: url, encoding: .utf8)
-        }
+        files["Tests/Frontend/wings-mocks.js"] = String(decoding: PackageResources.wings_mocks_js, as: UTF8.self)
+        files["Tests/Frontend/wings-mocks.d.ts"] = String(decoding: PackageResources.wings_mocks_d_ts, as: UTF8.self)
         return files
     }
 
