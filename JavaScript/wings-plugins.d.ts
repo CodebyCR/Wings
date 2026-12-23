@@ -1,5 +1,5 @@
 // Types of the commands behind Wings' plugins (FileSystemPlugin, DialogPlugin, ClipboardPlugin,
-// NotificationPlugin). Copy it next to your wings.d.ts and include it if the app installs them all, or keep
+// NotificationPlugin, Updater). Copy it next to your wings.d.ts and include it if the app installs them all, or keep
 // only the commands it has. Binary: `invokeBinary("fs.read", undefined, { path })` → Blob,
 // `invokeBinary("fs.write", bytes, { path })`.
 import "./wings";
@@ -47,5 +47,10 @@ declare module "./wings" {
     "clipboard.writeText": { args: { text: string }; result: null };
     /** False if the user doesn't allow notifications. */
     "notification.show": { args: { title: string; body?: string }; result: boolean };
+    /** The newer release, or null. */
+    "update.check": { args: Record<string, never>; result: { version: string; notes?: string; canInstall: boolean } | null };
+    "update.download": { args: Record<string, never>; result: null };
+    /** Replaces the app, quits and starts it again: save the user's work first. */
+    "update.install": { args: Record<string, never>; result: null };
   }
 }

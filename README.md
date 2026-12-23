@@ -158,7 +158,8 @@ Runs on **macOS** (15+), **Linux** (GTK 4 + WebKitGTK 6.0, e.g. Ubuntu 24.04+) a
 - [x] CLI on Windows (`wings bundle` makes a folder there)
 - [ ] Linux packaging (`wings bundle`), Windows installer
 - [x] Plugins: file system (limited to folders), dialogs, clipboard, notifications; tray on macOS and Windows
-- [ ] Notarization, updater
+- [x] Updater for macOS: signed releases (`wings release`), checked, swapped in, relaunched
+- [ ] Notarization; updates on Windows
 
 ## Layout
 
@@ -207,6 +208,32 @@ through `WingsClient`); `wings dev` and `wings build` build it. If a build fails
 working page and shows the compiler's errors over it. It needs [swiftly](https://www.swift.org/swiftly/),
 Swift 6.4.3 and the Swift SDK for WebAssembly – `wings dev` tells you what is missing. The first build takes a
 few minutes, later changes show up in ~4 s.
+
+## Ship updates (macOS)
+
+`WingsUpdater` updates an app you distribute yourself, as a download from your website or GitHub. It is optional and its
+own product: apps that don't add it don't contain it. If you ship through an app store, Homebrew or winget, leave it out
+and let them update the app.
+
+```sh
+wings update-key                          # once: private key in ~/.config/wings, prints the public one
+wings release --notes notes.txt           # dist/release/: the zipped app and a signed update.json
+```
+
+```swift
+app.install(Updater(feed: URL(string: "https://github.com/you/notes/releases/latest/download/update.json")!, publicKey: "…"))
+```
+
+```js
+const update = await wings.invoke("update.check");      // { version, notes, canInstall } or null
+await wings.invoke("update.download");                  // downloaded and checked; the running app is untouched
+await wings.invoke("update.install");                   // replaces the app and starts it again
+```
+
+Upload both files of a release to the same place. The app accepts only what your key signed: the version, the app's
+identifier and the checksum. Raise `bundle.version` in `wings.json` for each release, and **back up the private key**:
+without it you can't update the apps you shipped. Each release covers the Mac's architecture it was built on. Linux can
+check for updates (pass `currentVersion` and `identifier`) but not install them; Windows can do neither yet.
 
 ## Work on Wings
 
