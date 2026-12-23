@@ -11,7 +11,11 @@ Create a project, run it with live reload, and add a command.
 
 ## Install the command line
 
-Build `wings` from a checkout and put it on your `PATH`:
+Download `wings` for your system from the [latest release](https://github.com/CodebyCR/Wings/releases/latest), unpack it and
+put it on your `PATH`. On macOS, a browser download is blocked at first; `xattr -d com.apple.quarantine wings` allows it.
+On Windows it needs the Microsoft Visual C++ runtime, which comes with Visual Studio.
+
+Or build it from a checkout:
 
 ```sh
 git clone https://github.com/CodebyCR/Wings.git && cd Wings
