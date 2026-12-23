@@ -5,7 +5,7 @@ Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsm
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
 - GitHub: https://github.com/CodebyCR/Wings (öffentlich, Apache 2.0), Branch `main` (geschützt: nur per PR, Checks macOS/Linux/Windows müssen grün sein – Job-Namen nicht umbenennen, sie sind als Pflicht-Checks eingetragen)
-- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: M5 (Plugins & Release)** (M1–M4 erledigt; Windows-Host als Spike: auf echtem Windows 11 noch ungetestet)
+- Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: M5 (Plugins & Release)** (M1–M4 erledigt; Windows-Host als Spike: am 17.12.2026 auf Windows 11 geprüft, Offenes auf Karte 112)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
 
@@ -46,7 +46,7 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | `Sources/Wings/Host` | `Platform`/`PlatformWindow`/`PlatformWindowDelegate`/`WebViewSetup` (Naht zum Toolkit), `WingsApp` (App, Fenster-Verwaltung, Test-Hooks), `WingsWindow` (je Fenster Bridge, Scheme, Streams), `AppScheme` (beantwortet alle `wings://`-Requests), `WindowOptions`, `AssetResolver`, `StandardOutput` | **plattformunabhängig**, baut und testet unter Linux |
 | `Sources/Wings/Platforms` | `macOS/` (`MacPlatform`: NSApplication, Menüleiste, Test-Hooks; `MacWindow`: NSWindow + WKWebView + Script-/Scheme-/Navigation-Handler; `MenuBar`), `Linux/` (`LinuxPlatform`: GtkApplication, GMenu-Menüleiste mit Accelerators, Scheme auf WebKits Default-Kontext; `LinuxWindow`: GtkApplicationWindow + WebKitWebView, Scheme-Requests per Web-View geroutet, `decide-policy`, JS über `call_async_javascript_function`), `Windows/` (`WindowsPlatform`: Win32-Loop über die C-API, `StandardMenus` als Win32-Menüs; `WindowsWindow`: WebView2 über `CWingsWebView2`, Scheme-Requests, Navigation, `evaluate` per `postMessage` mit Token), `UnsupportedPlatform` (sonstige Plattformen) | je Plattform nur Bytes und Ereignisse durchreichen |
 | `Sources/CWingsWebView2` | Windows: C++ über Win32 + WebView2 (COM, WRL) hinter einer C-API (`CWingsWebView2.h`); SDK-Header eingecheckt in `vendor/` (BSD-3, Version in `vendor/README.md`), `WebView2Loader.dll` wird zur Laufzeit neben der exe geladen (legt die CLI dorthin) | nur unter `_WIN32` kompiliert |
-| `Sources/CWebKitGTK`, `Sources/CWingsGTK` | Linux: System-Bibliothek `webkitgtk-6.0` (pkg-config) und C-Glue (Dispatch-Hauptqueue in der GLib-Schleife, `g_signal_connect`); auf anderen Plattformen leer | nur `.when(platforms: [.linux])` |
+| `Sources/CWebKitGTK`, `Sources/CWingsGTK` | Linux: System-Bibliothek `webkitgtk-6.0` (pkg-config) und C-Glue (Dispatch-Hauptqueue in der GLib-Schleife, `g_signal_connect`); nur Linux | im Manifest nur unter `#if os(Linux)` deklariert, sonst warnt jeder Build wegen der fehlenden `.pc`-Datei |
 | `Sources/CWingsSupport` | C-Helfer: `stdout` zeilenweise puffern/flushen (Glibcs `stdout` ist für Swift 6 eine unsichere globale Variable) | |
 | `Sources/Wings/Testing` | `PageTestRunner` + `page-test-harness.js` (Seiten-Testläufer) | nur Foundation |
 | `Sources/WingsDemo` | Demo-App, Frontend in `Frontend/` | |
@@ -93,7 +93,9 @@ Events). Folge: ein langsamer Listener hält alle späteren Events des Fensters 
 in einen `Task`. Commands (`invoke`) und Streams laufen weiter parallel. Eventnamen: `EventName` (`[A-Za-z0-9-/:_]+`), gleiche Regel im Bridge-Script (Property-Test).
 Streams: `registerStream` liefert eine `AsyncSequence`; `wings.stream()` ist ein Async-Iterator, **pull-basiert**
 (je `next()` ein Element, eigener Task pro Schritt). Abbruch durch `break`/`return()`, `FinalizationRegistry`
-(Iterator ohne Abschluss eingesammelt) oder neues Dokument (`didCommit`, Web-Prozess beendet → `cancelAll`).
+(Iterator ohne Abschluss eingesammelt) oder neues Dokument (`didCommit`, Web-Prozess beendet → `StreamTable.pageGone`).
+Jeder Stream gehört der Seite, die ihn angefragt hat (Seitenzähler, beim Eintreffen des Requests gelesen): Neuladen
+schließt nur ältere, und ein noch startender Stream einer verschwundenen Seite wird nicht mehr geöffnet.
 Gleichzeitige `next()` auf einen Stream: JS reiht sie ein, Swift lehnt sie ab (`stream_busy`) statt zu racen.
 Höchstens 256 offene Streams pro Seite (`too_many_streams`).
 Binär: `registerBinary` ↔ `wings.invokeBinary(name, body, args)` → `fetch("wings://ipc/<name>", POST)`.
@@ -119,8 +121,12 @@ aus diesem Ordner statt der Bundle-Kopie, `FolderWatcher` (Polling, Entprellung 
 neu; Meldungen `Wings: page loaded` / `frontend changed, reloading` (zeilengepuffert). JS-Frontends direkt
 (≈0,5 s), Swift-Frontends mit `Scripts/dev-elementary-example.sh` (baut bei jedem Speichern ohne `wasm-opt`,
 `WINGS_WASM_OPTIMIZE=0`; Speichern → sichtbar ≈3 s; `--measure` misst eine echte Änderung).
+Build-Fehler: `wings dev` schreibt sie nach `app/.build-error.txt` im Frontend-Ordner, der Host zeigt sie als Overlay über
+der letzten Seite (`DevBuildError`); der nächste erfolgreiche Build ersetzt `app/` und damit auch die Datei.
 Assets: Schema `wings://app/<pfad>` → `AssetResolver` (Pfad-Traversal blockiert, MIME inkl. `application/wasm`, Audio/Video;
 bekommt den Pfad schon dekodiert, nie noch einmal dekodieren). `Range` → 206/416 (`ByteRange`, liest nur den Teil).
+Aufrufer: `CommandContext.current?.windowLabel` (Task-Local, gesetzt im `Dispatcher` für Commands, Streams, Binär-Commands
+und Listener; gilt auch in `@WingsAPI` und `Task {}`, nicht in `Task.detached`), auf dem Main Actor `app.callingWindow`.
 Rechte pro Fenster: `WindowOptions.capabilities` (`Capabilities(commands:events:)`, nil = alles; Standard `.all`), geprüft im
 `Dispatcher` und in `BinaryIPC.respond` nach Herkunft und Key, vor der Suche: `forbidden_command`/`forbidden_event`. Per Link
 geöffnete Fenster erben sie. Der Invoke-Key bleibt für alle Fenster gleich: das Fenster ergibt sich aus der Web-View, nicht

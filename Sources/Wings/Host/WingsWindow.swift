@@ -30,7 +30,8 @@ public final class WingsWindow {
         let ipc = IPCEndpoint(dispatcher: Dispatcher(
             registry: app.commands, events: app.events, streams: streams,
             allowedOrigins: environment.allowedOrigins, invokeKey: environment.invokeKey,
-            capabilities: options.capabilities.allowing(commands: app.testCommands)
+            capabilities: options.capabilities.allowing(commands: app.testCommands),
+            windowLabel: label
         ))
         let setup = WebViewSetup(
             bridgeScript: BridgeMessage.bridgeScript(invokeKey: environment.invokeKey, transport: environment.transport),
@@ -102,11 +103,12 @@ public final class WingsWindow {
 
 extension WingsWindow: PlatformWindowDelegate {
     public func webViewDidFinishLoad() {
+        if let script = app.buildErrorScript() { platformWindow.runScript(script) }
         onLoad?(self)
     }
 
     public func webViewPageGone() {
-        Task { [streams] in await streams.cancelAll() }
+        streams.pageGone()
     }
 
     public func webViewRequestsWindow(for url: URL) {
@@ -120,7 +122,7 @@ extension WingsWindow: PlatformWindowDelegate {
     }
 
     public func windowDidClose() {
-        Task { [streams] in await streams.cancelAll() }
+        streams.pageGone()
         app.windowDidClose(self)
     }
 }

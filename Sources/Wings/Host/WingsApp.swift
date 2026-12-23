@@ -112,6 +112,12 @@ public final class WingsApp {
         windows.first { $0.label == label }
     }
 
+    /// The window whose page called the running command, stream or event listener (see `CommandContext`);
+    /// nil outside of a handler, or if the window has closed meanwhile.
+    public var callingWindow: WingsWindow? {
+        CommandContext.current.flatMap { window($0.windowLabel) }
+    }
+
     /// Opens another window showing `path` of the app (e.g. "/settings.html"). A label that is already
     /// open brings that window to the front instead. Before `run()` the window opens at launch.
     @discardableResult
@@ -230,14 +236,27 @@ public final class WingsApp {
 
         if let watchedFrontend {
             let watcher = FolderWatcher(root: watchedFrontend) { [weak self] in
-                await MainActor.run {
-                    print("Wings: frontend changed, reloading")
-                    self?.reload()
-                }
+                await MainActor.run { self?.frontendChanged() }
             }
             watcher.start()
             frontendWatcher = watcher
         }
+    }
+
+    /// Dev mode: shows the new frontend, or – over the running page – why building it failed.
+    func frontendChanged() {
+        if let script = buildErrorScript() {
+            print("Wings: frontend build failed, keeping the page")
+            windows.forEach { $0.platformWindow.runScript(script) }
+        } else {
+            print("Wings: frontend changed, reloading")
+            reload()
+        }
+    }
+
+    /// Shows the last failed frontend build in the page; nil if there is none (or not in dev mode).
+    func buildErrorScript() -> String? {
+        watchedFrontend.flatMap(DevBuildError.read).map(DevBuildError.overlayScript)
     }
 
     private var appName: String {
@@ -287,8 +306,8 @@ public final class WingsApp {
     private func registerTestCommands(opened: OpenedURLs) {
         testCommands = PageTestRunner.hostCommands
         commands.register(PageTestRunner.openedExternallyCommand) { opened.all }
-        commands.register(PageTestRunner.openStreamsCommand) { [weak self] () async -> Int in
-            guard let streams = await MainActor.run(body: { self?.mainWindow?.streams }) else { return 0 }
+        commands.register(PageTestRunner.openStreamsCommand) { [weak self] (arguments: PageTestRunner.WindowLabel) async -> Int in
+            guard let streams = await MainActor.run(body: { self?.window(arguments.label)?.streams }) else { return 0 }
             return await streams.openCount
         }
         commands.register(PageTestRunner.windowsCommand) { [weak self] () async -> [PageTestRunner.WindowInfo] in

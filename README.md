@@ -10,8 +10,7 @@
 Wings puts your HTML/CSS/JS (or Swift compiled to WebAssembly) into the **system webview**
 (WKWebView on macOS, WebKitGTK on Linux, WebView2 on Windows — no bundled Chromium) and lets the page call typed Swift commands.
 
-> **Early prototype.** There is no tagged release yet and the API can still change. Windows is only tested on
-> the CI runner so far.
+> **Early prototype.** There is no tagged release yet and the API can still change.
 
 ```swift
 let app = WingsApp(frontend: frontendFolder, options: WindowOptions(title: "My App"))
@@ -82,13 +81,20 @@ A window can be limited to the commands and events it needs; calls to anything e
 app.openWindow("viewer", options: WindowOptions(title: "Viewer", capabilities: Capabilities(commands: ["loadDocument"], events: [])))
 ```
 
+Commands and listeners are shared by all windows; a handler finds out who called:
+
+```swift
+app.commands.register("closeMe") { @MainActor in app.callingWindow?.close() }   // or CommandContext.current?.windowLabel
+```
+
 The menu bar always has the app menu, Edit (so ⌘C/⌘V work in the web view) and Window. Links with
 `target="_blank"` to the app's own pages open a new Wings window.
 
 ## Status
 
 Runs on **macOS** (15+), **Linux** (GTK 4 + WebKitGTK 6.0, e.g. Ubuntu 24.04+) and **Windows**
-(Win32 + WebView2, early), Swift 6.2+. On Linux install `libwebkitgtk-6.0-dev`; on Windows run
+(Win32 + WebView2, early), Swift 6.2+. On Linux install `libwebkitgtk-6.0-dev`
+(SwiftPM warns about "prohibited flag(s)" from its pkg-config file; harmless); on Windows run
 `Scripts/windows/fetch-webview2.ps1 -Copy .build/debug` once (WebView2 SDK headers, `WebView2Loader.dll`).
 
 - [x] Typed commands (`Codable` in/out, async, errors as `{ code, message }`)
@@ -107,7 +113,7 @@ Runs on **macOS** (15+), **Linux** (GTK 4 + WebKitGTK 6.0, e.g. Ubuntu 24.04+) a
 - [x] Typed Swift client in the Wasm frontend (`WingsClient`: `try await Wings.invoke(…)`, events as `AsyncStream`)
 - [x] Host behind a `Platform` protocol; bridge messages over the webview's message handler or `fetch("wings://ipc/")`
 - [x] Linux host (GTK 4 + WebKitGTK 6.0): windows, menus, all page specs green under Xvfb
-- [x] Windows host (Win32 + WebView2): windows, menus, page specs green on the CI runner
+- [x] Windows host (Win32 + WebView2): windows, menus, page specs green on the CI runner and on Windows 11
 - [x] CLI on Windows (`wings bundle` makes a folder there)
 - [ ] Linux packaging (`wings bundle`), Windows installer
 - [ ] Plugins (dialogs, file system, tray), notarization
@@ -155,7 +161,8 @@ dependencies: [.package(url: "https://github.com/CodebyCR/Wings", branch: "main"
 ```
 
 `wings new NoteTaker --template swift` makes the frontend Swift too (ElementaryUI → WebAssembly, typed calls
-through `WingsClient`); `wings dev` and `wings build` build it. It needs [swiftly](https://www.swift.org/swiftly/),
+through `WingsClient`); `wings dev` and `wings build` build it. If a build fails in `wings dev`, the window keeps the last
+working page and shows the compiler's errors over it. It needs [swiftly](https://www.swift.org/swiftly/),
 Swift 6.4.3 and the Swift SDK for WebAssembly – `wings dev` tells you what is missing. The first build takes a
 few minutes, later changes show up in ~4 s.
 

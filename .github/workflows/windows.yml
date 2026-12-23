@@ -22,7 +22,7 @@ jobs:
     steps:
       # Specs and fixtures compare text: keep LF line endings.
       - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: compnerd/gha-setup-swift@main
         with:
@@ -63,7 +63,7 @@ jobs:
 
       - name: Upload page test report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: page-test-report-windows
           path: page-test-report-windows.json

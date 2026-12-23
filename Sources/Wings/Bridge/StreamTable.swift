@@ -59,6 +59,9 @@ public actor StreamTable {
     public let limit: Int
 
     private var cursors: [Int: any StreamCursor] = [:]
+    /// Which page opened each stream.
+    private var pages: [Int: Int] = [:]
+    private nonisolated let page = PageCounter()
     private var running: [Int: Task<Data?, any Error>] = [:]
     private var nextID = 1
 
@@ -71,13 +74,34 @@ public actor StreamTable {
     /// Whether a `next` for stream `id` is currently waiting for its element (for tests).
     func isWaiting(_ id: Int) -> Bool { running[id] != nil }
 
-    func open(_ cursor: any StreamCursor) throws(CommandError) -> Int {
+    /// Number of the page the window shows now. Read it when a request arrives.
+    nonisolated var currentPage: Int { page.value }
+
+    /// The page reloaded, navigated or its window closed: closes its streams, but none the next page opens.
+    /// Synchronous, so requests that arrive afterwards already count as the next page's.
+    nonisolated func pageGone() {
+        let next = page.advance()
+        Task { await self.cancelStreams(before: next) }
+    }
+
+    private func cancelStreams(before page: Int) {
+        for (id, owner) in pages where owner < page { cancel(id) }
+    }
+
+    /// `page`: the page that asked for the stream; the current one if nil. If it is gone, nobody would
+    /// ever close the stream, so it isn't opened.
+    func open(_ cursor: any StreamCursor, page: Int? = nil) throws(CommandError) -> Int {
+        let owner = page ?? currentPage
+        guard owner == currentPage else {
+            throw CommandError(code: "stream_cancelled", message: "The page that opened the stream is gone.")
+        }
         guard cursors.count < limit else {
             throw CommandError(code: "too_many_streams", message: "More than \(limit) streams are open; close some with break or return().")
         }
         let id = nextID
         nextID += 1
         cursors[id] = cursor
+        pages[id] = owner
         return id
     }
 
@@ -98,10 +122,10 @@ public actor StreamTable {
         case .success(let data?):
             return data
         case .success(nil):
-            cursors[id] = nil
+            close(id)
             return nil
         case .failure(let error):
-            cursors[id] = nil
+            close(id)
             throw error as? CommandError ?? CommandError(code: "command_failed", message: "\(error)")
         }
     }
@@ -109,13 +133,28 @@ public actor StreamTable {
     /// Closes stream `id`; a waiting `next` ends with `stream_cancelled`. Unknown ids are ignored.
     public func cancel(_ id: Int) {
         running.removeValue(forKey: id)?.cancel()
-        cursors[id] = nil
+        close(id)
     }
 
-    /// Closes every stream, e.g. when the page reloads or navigates.
+    private func close(_ id: Int) {
+        cursors[id] = nil
+        pages[id] = nil
+    }
+
+    /// Closes every stream.
     public func cancelAll() {
         for task in running.values { task.cancel() }
         running.removeAll()
         cursors.removeAll()
+        pages.removeAll()
     }
+}
+
+/// Counts the pages a window has shown.
+private final class PageCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var number = 0
+
+    var value: Int { lock.withLock { number } }
+    func advance() -> Int { lock.withLock { number += 1; return number } }
 }

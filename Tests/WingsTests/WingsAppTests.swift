@@ -86,6 +86,18 @@ struct WingsAppTests {
         #expect(platform.windows[2].setup.ipc.dispatcher.capabilities == limited)
     }
 
+    @Test func commandsFindTheWindowThatCalled() async throws {
+        app.commands.register("closeMe") { @MainActor [app] in app.callingWindow?.close() == nil }
+        launch()
+        app.openWindow("second", options: WindowOptions(title: "Second"))
+        #expect(app.callingWindow == nil)
+        _ = await platform.windows[1].setup.ipc.dispatcher.dispatch(InvokeRequest(
+            command: "closeMe", origin: URL(string: "wings://app"), isMainFrame: true,
+            invokeKey: platform.windows[1].setup.ipc.dispatcher.invokeKey
+        ))
+        #expect(app.windows.map(\.label) == ["main"])
+    }
+
     @Test func sendsMenuEventsToTheKeyOrFrontWindow() throws {
         app.menus = [AppMenu("Demo", [.emit("Hello", shortcut: "cmd+shift+h", event: "menu:hello")])]
         launch()

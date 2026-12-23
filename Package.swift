@@ -2,6 +2,21 @@
 import CompilerPluginSupport
 import PackageDescription
 
+// Linux host: WebKitGTK 6.0 (GTK 4) via pkg-config, plus C glue for macros and the main queue. Declared on
+// Linux only: elsewhere every build would warn that webkitgtk-6.0.pc is missing.
+#if os(Linux)
+let webKitGTK: [Target.Dependency] = [.target(name: "CWebKitGTK")]
+let linuxHost: [Target.Dependency] = webKitGTK + [.target(name: "CWingsGTK")]
+let linuxTargets: [Target] = [
+    .systemLibrary(name: "CWebKitGTK", pkgConfig: "webkitgtk-6.0", providers: [.apt(["libwebkitgtk-6.0-dev"])]),
+    .target(name: "CWingsGTK", dependencies: webKitGTK),
+]
+#else
+let webKitGTK: [Target.Dependency] = []
+let linuxHost: [Target.Dependency] = []
+let linuxTargets: [Target] = []
+#endif
+
 let package = Package(
     name: "Wings",
     platforms: [.macOS(.v15)],
@@ -68,13 +83,6 @@ let package = Package(
         .executableTarget(name: "WingsCommandLine", dependencies: ["WingsCLI", "CWingsSupport"]),
         // stdio helpers Swift 6 can't express portably (Glibc's `stdout` is a mutable C global).
         .target(name: "CWingsSupport"),
-        // Linux host: WebKitGTK 6.0 (GTK 4) via pkg-config, plus C glue for macros and the main queue.
-        .systemLibrary(
-            name: "CWebKitGTK",
-            pkgConfig: "webkitgtk-6.0",
-            providers: [.apt(["libwebkitgtk-6.0-dev"])]
-        ),
-        .target(name: "CWingsGTK", dependencies: [.target(name: "CWebKitGTK", condition: .when(platforms: [.linux]))]),
         // Windows host: Win32 + WebView2 in C++ behind a C API. SDK headers checked in under vendor/ (BSD-3,
         // see vendor/README.md); WebView2Loader.dll is loaded at runtime from next to the executable.
         .target(
@@ -95,15 +103,13 @@ let package = Package(
             name: "Wings",
             dependencies: [
                 "WingsShared", "CWingsSupport",
-                .target(name: "CWebKitGTK", condition: .when(platforms: [.linux])),
-                .target(name: "CWingsGTK", condition: .when(platforms: [.linux])),
                 .target(name: "CWingsWebView2", condition: .when(platforms: [.windows])),
-            ],
+            ] + linuxHost,
             resources: [.copy("Bridge/wings-bridge.js"), .copy("Testing/page-test-harness.js")]
         ),
         .executableTarget(
             name: "WingsDemo",
-            dependencies: ["Wings", .target(name: "CWebKitGTK", condition: .when(platforms: [.linux]))],
+            dependencies: ["Wings"] + webKitGTK,
             resources: [.copy("Frontend")]
         ),
         .testTarget(name: "WingsTests", dependencies: ["Wings", "WingsAPI"]),
@@ -116,6 +122,6 @@ let package = Package(
                 .product(name: "SwiftSyntaxMacrosGenericTestSupport", package: "swift-syntax"),
             ]
         )
-    ],
+    ] + linuxTargets,
     cxxLanguageStandard: .cxx17
 )

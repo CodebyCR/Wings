@@ -84,7 +84,9 @@ public enum NewProject {
         for (path, contents) in files.sorted(by: { $0.key < $1.key }) {
             let url = root.appending(path: path)
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try contents.write(to: url, atomically: true, encoding: .utf8)
+            // The folder is new, so nothing to replace atomically. On Windows the rename that needs can fail
+            // while another program (a virus scanner) looks at the file.
+            try contents.write(to: url, atomically: false, encoding: .utf8)
         }
         let config = config(name: name, template: template)
         try config.write(to: root)

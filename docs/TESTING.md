@@ -18,6 +18,8 @@ Plattformunabhängiger Kern ohne Fenster:
   Meldungen der Webview (geladen, extern, neues Fenster, geschlossen).
 - Dateien über `wings://app` (`AppSchemeTests`): Dekodieren des Pfads, `Range` (206/416/ignoriert).
 - Rechte pro Fenster (`CapabilitiesTests`): Commands, Streams, Binär-Commands, Events.
+- Aufrufer (`CommandContextTests`): welches Fenster ruft, auf allen vier Wegen.
+- Streams über ein Neuladen hinweg (`StreamPageTests`).
 - Bridge über fetch (`BridgeOverFetchTests`): Command-Aufruf, Key/Herkunft/Format, Routing, Events in
   Ankunftsreihenfolge, `WINGS_TRANSPORT`.
 - **Linux:** Alles bis auf die JavaScriptCore-Tests läuft auch unter Linux (CI `linux.yml`; lokal
@@ -72,8 +74,9 @@ Prüfungen, die nur ein Toolkit kann (Titelleisten-Stile gibt es nur auf macOS).
   `windows.js` (Fenster öffnen mit Optionen, gezielte und Broadcast-Events, Menüs und Kürzel, Menü-Events ans
   vorderste Fenster, Copy/Paste über das Bearbeiten-Menü, Links mit `target="_blank"`, Transparenz, Schließen), `streams.js` (bis zum Ende, `break`/Exception schließen in Swift – geprüft mit `host.openStreams()`,
   Fehler mittendrin und beim Start, parallel, `next()` ohne `await`).
-- Nicht automatisch testbar: Abbruch per `FinalizationRegistry` (GC lässt sich in der Seite nicht erzwingen)
-  und per Neuladen (beendet den Spec-Kontext); die Swift-Seite (`cancelAll`) ist unit-getestet.
+- **Neuladen** beendet den Spec-Kontext, deshalb lädt `windows.js` das **zweite** Fenster neu und prüft Streams
+  (`host.openStreams(label)`) und Bridge von außen. Abbruch per `FinalizationRegistry`: GC lässt sich in der Webview
+  nicht erzwingen, darum läuft das echte Bridge-Script in Node mit `--expose-gc` (`JavaScript/test/wings-bridge.test.mjs`).
 - Fehler ohne Ergebnis werden als Spec-Fehler gemeldet: Syntaxfehler, Absturz, Zeitlimit, Spec ohne Tests,
   ein nie erfüllbares Promise (WebKit verwirft den Aufruf nach ~3 s).
 - Fensterlose Teile (Spec-Suche, Ergebniszeile, Bericht) in `PageTestRunnerTests`; `wings://ipc` (CORS,

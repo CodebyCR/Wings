@@ -4,7 +4,7 @@
   "type": "module",
   "description": "JavaScript side of Wings that runs outside the host: wings-mocks.js and its tests.",
   "scripts": {
-    "test": "node --test 'test/*.test.mjs'"
+    "test": "node --expose-gc --test 'test/*.test.mjs'"
   },
   "devDependencies": {
     "happy-dom": "21.0.4"

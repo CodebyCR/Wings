@@ -27,13 +27,13 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Toolchain (from .swift-version) and SDK are big downloads; keep them between runs.
       # Skipped under `act`: there the steps run on the host, which has its own swiftly setup.
       - name: Cache swift.org toolchain and Wasm SDK
         if: ${{ !env.ACT }}
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.swiftly
@@ -56,7 +56,7 @@ jobs:
       # Locally: Scripts/build-elementary-example.sh, or act with --input example=true.
       - name: Cache ElementaryCounter frontend build
         if: ${{ inputs.example && !env.ACT }}
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: Examples/ElementaryCounter/Frontend/.build
           key: elementary-${{ runner.os }}-${{ hashFiles('.swift-version', 'Examples/ElementaryCounter/Frontend/Package.swift', 'Examples/ElementaryCounter/Frontend/Package.resolved') }}-${{ hashFiles('Examples/ElementaryCounter/Frontend/Sources/**') }}
@@ -64,7 +64,7 @@ jobs:
 
       - name: Cache WingsClient build
         if: ${{ inputs.example && !env.ACT }}
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: WingsClient/.build
           key: wingsclient-${{ runner.os }}-${{ hashFiles('.swift-version', 'WingsClient/Package.swift') }}-${{ hashFiles('Sources/WingsClient/**', 'WingsClient/Tests/**', 'Sources/WingsShared/**') }}

@@ -2,7 +2,8 @@ import Foundation
 import Testing
 @testable import WingsCLI
 
-@Suite("wings CLI")
+/// Serialized: one test starts a program, which on Windows can inherit files the others are writing.
+@Suite("wings CLI", .serialized)
 struct WingsCLITests {
     let folder: URL
 
@@ -104,5 +105,19 @@ struct WingsCLITests {
         } catch {
             #expect("\(error)".contains("wings new"))
         }
+    }
+
+    @Test func keepsTheErrorsOfAFailedFrontendBuildForTheRunningApp() throws {
+        #expect(WasmFrontend.errorSummary(of: "note: x\nmain.swift:1: error: no\nmore\n") == "main.swift:1: error: no")
+        #expect(WasmFrontend.errorSummary(of: "killed") == "killed")
+        let web = FileManager.default.temporaryDirectory.appending(path: "wings-web-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: web) }
+        try WasmFrontend.writeBuildError("frontend build failed", to: web) // also before the first successful build
+        #expect(try String(contentsOf: web.appending(path: "app/.build-error.txt"), encoding: .utf8) == "frontend build failed")
+    }
+
+    @Test func echoesCapturedOutputAndStillReturnsIt() throws {
+        let result = try run(["swift", "--version"], in: FileManager.default.temporaryDirectory, capture: true, echo: true)
+        #expect(result.status == 0 && result.output.contains("Swift"))
     }
 }

@@ -68,6 +68,17 @@ struct DevFrontendTests {
         #expect(reloads.count == 0)
     }
 
+    @Test func readsTheLastFailedBuild() throws {
+        #expect(DevBuildError.read(in: folder) == nil)
+        try Data("main.swift:3: error: \"x\" </script>\n".utf8).write(to: folder.appending(path: DevBuildError.path))
+        let error = try #require(DevBuildError.read(in: folder))
+        #expect(error == "main.swift:3: error: \"x\" </script>")
+        #expect(DevBuildError.overlayScript(error).contains(#"main.swift:3: error: \"x\" "#)) // a JSON string, not markup
+        // A successful build swaps app/.
+        try FileManager.default.removeItem(at: folder.appending(path: "app"))
+        #expect(DevBuildError.read(in: folder) == nil)
+    }
+
     @Test func resolvesTheFolderInDebugBuildsOnly() {
         let parent = folder.deletingLastPathComponent()
         let name = folder.lastPathComponent
