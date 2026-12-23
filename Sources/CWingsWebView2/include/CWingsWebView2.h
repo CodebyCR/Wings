@@ -91,6 +91,18 @@ void wings_win_message_dialog(WingsWinWindow *window, const char *title, const c
 char *wings_win_clipboard_read(void);
 void wings_win_clipboard_write(const char *text);
 
+/// Whether the message loop ends when the last window closed (default 1).
+void wings_win_set_quits_with_last_window(int quits);
+/// Tray icon with a menu. Items: `command` 0 adds a separator. `icon`: .ico file or NULL. `show` adds or
+/// updates the icon and returns 0 if there is no notification area.
+void wings_win_tray_set_handler(void *context, void (*handler)(void *context, int command));
+void wings_win_tray_menu_reset(void);
+void wings_win_tray_menu_add(const char *title, int command);
+int wings_win_tray_show(const char *icon, const char *tooltip);
+void wings_win_tray_remove(void);
+/// Notification from the tray icon, or from a temporary one. Returns 0 if it couldn't be shown.
+int wings_win_notify(const char *title, const char *body);
+
 const char *wings_win_request_method(WingsWinRequest *request);
 const char *wings_win_request_url(WingsWinRequest *request);
 /// "Name: value\n" lines.

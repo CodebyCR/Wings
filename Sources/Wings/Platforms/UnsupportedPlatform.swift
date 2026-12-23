@@ -23,6 +23,9 @@ final class UnsupportedPlatform: Platform {
     func openExternally(_ url: URL) {}
     func clipboardText() async -> String? { nil }
     func setClipboardText(_ text: String) {}
+    func showNotification(_ notification: AppNotification, appName: String) async throws -> Bool { false }
+    func setTray(_ tray: Tray?) -> Bool { false }
+    var quitsWithLastWindow = true
     func quit() { exit(0) }
     var bundleName: String? { nil }
     func menuInfo() -> [PageTestRunner.MenuInfo] { [] }

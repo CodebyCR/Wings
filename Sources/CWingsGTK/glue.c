@@ -154,4 +154,30 @@ void wings_gtk_clipboard_read(void (*done)(const char *text, void *data), void *
 void wings_gtk_clipboard_write(const char *text) {
     gdk_clipboard_set_text(gdk_display_get_clipboard(gdk_display_get_default()), text);
 }
+
+static void notify_finished(GObject *source, GAsyncResult *result, gpointer user_data) {
+    MessageCall *call = user_data;
+    GVariant *reply = g_dbus_connection_call_finish(G_DBUS_CONNECTION(source), result, NULL);
+    call->done(reply != NULL, call->data);
+    if (reply) g_variant_unref(reply);
+    g_free(call);
+}
+
+void wings_gtk_notify(const char *app_name, const char *title, const char *body, void (*done)(int ok, void *data), void *data) {
+    // GNotification would need an application id on the bus; Wings apps have none.
+    GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL); // shared; connects once
+    if (!bus) {
+        done(0, data);
+        return;
+    }
+    MessageCall *call = g_new(MessageCall, 1);
+    *call = (MessageCall){done, data};
+    char *text = g_markup_escape_text(body, -1); // the body may contain markup
+    g_dbus_connection_call(
+        bus, "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify",
+        g_variant_new("(susssasa{sv}i)", app_name, 0u, "", title, text, NULL, NULL, -1),
+        G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NONE, 5000, NULL, notify_finished, call);
+    g_free(text);
+    g_object_unref(bus);
+}
 #endif

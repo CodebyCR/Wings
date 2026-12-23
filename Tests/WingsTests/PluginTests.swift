@@ -188,6 +188,13 @@ struct PluginTests {
         #expect(window.messages.last == MessageDialog(title: "Done", message: "Saved."))
     }
 
+    @Test func notifications() async throws {
+        app.install(NotificationPlugin())
+        #expect(try await call("notification.show", ["title": "Done", "body": "3 files"]) as? Bool == true)
+        #expect(try await call("notification.show", ["title": "Done"]) as? Bool == true)
+        #expect(platform.notifications == [AppNotification(title: "Done", body: "3 files"), AppNotification(title: "Done")])
+    }
+
     @Test func clipboard() async throws {
         app.install(ClipboardPlugin())
         #expect(try await call("clipboard.readText") == nil)

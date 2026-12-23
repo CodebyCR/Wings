@@ -34,9 +34,7 @@ final class MenuBar: NSObject {
         add(appMenu, to: bar)
 
         for menu in menus {
-            let nsMenu = NSMenu(title: menu.title)
-            for item in menu.items { nsMenu.addItem(makeItem(item)) }
-            add(nsMenu, to: bar)
+            add(makeMenu(menu.items, title: menu.title), to: bar)
         }
 
         // Standard selectors, sent to the first responder (the web view).
@@ -61,6 +59,12 @@ final class MenuBar: NSObject {
 
         NSApp.mainMenu = bar
         NSApp.windowsMenu = window
+    }
+
+    func makeMenu(_ items: [AppMenuItem], title: String = "") -> NSMenu {
+        let menu = NSMenu(title: title)
+        for item in items { menu.addItem(makeItem(item)) }
+        return menu
     }
 
     private func add(_ menu: NSMenu, to bar: NSMenu) {

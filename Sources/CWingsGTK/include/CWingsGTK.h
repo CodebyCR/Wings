@@ -22,4 +22,7 @@ void wings_gtk_message_dialog(GtkWindow *parent, const char *title, const char *
 /// `done` gets the clipboard's text or NULL; called exactly once.
 void wings_gtk_clipboard_read(void (*done)(const char *text, void *data), void *data);
 void wings_gtk_clipboard_write(const char *text);
+/// Desktop notification over D-Bus (org.freedesktop.Notifications). `done` gets 0 if there is no such service;
+/// called exactly once.
+void wings_gtk_notify(const char *app_name, const char *title, const char *body, void (*done)(int ok, void *data), void *data);
 #endif

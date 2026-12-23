@@ -27,10 +27,15 @@ fi
 
 mkdir -p Tools/typecheck/generated
 "$TYPEGEN" Tests/TypeScriptFixtures/NotesShared --module NotesShared --output Tools/typecheck/generated/notes.d.ts
+# The plugin types extend the wings.d.ts next to them.
+mkdir -p Tools/typecheck/generated/plugins
+cp Tools/typecheck/generated/notes.d.ts Tools/typecheck/generated/plugins/wings.d.ts
+cp JavaScript/wings-plugins.d.ts Tools/typecheck/generated/plugins/
 
 cd Tools/typecheck
 [ -d node_modules/typescript ] || npm install --no-fund --no-audit --silent
 npx --no-install tsc --version
 npx --no-install tsc -p tsconfig.json
+npx --no-install tsc -p tsconfig.plugins.json
 npx --no-install tsc -p tsconfig.example.json
-echo "Types OK: example up to date, fixture type tests pass, WebJS/app.js type-checks."
+echo "Types OK: example up to date, fixture and plugin type tests pass, WebJS/app.js type-checks."

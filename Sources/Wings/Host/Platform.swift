@@ -26,6 +26,13 @@ public protocol Platform: AnyObject {
     /// Text on the system clipboard; nil if there is none.
     func clipboardText() async -> String?
     func setClipboardText(_ text: String)
+    /// Shows a notification; false if it isn't allowed.
+    func showNotification(_ notification: AppNotification, appName: String) async throws -> Bool
+    /// Shows, replaces or (nil) removes the tray icon. Its items are all `.action` or `.separator`. Returns
+    /// whether an icon is visible now.
+    func setTray(_ tray: Tray?) -> Bool
+    /// Whether the app ends when its last window closes (the default).
+    var quitsWithLastWindow: Bool { get set }
     func quit()
     /// The app's name from its bundle/manifest, if the platform has one.
     var bundleName: String? { get }

@@ -91,6 +91,7 @@ std::wstring g_scheme;
 ComPtr<ICoreWebView2Environment> g_environment;
 std::vector<WingsWinWindow *> g_waiting; // windows created before the environment was ready
 int g_open_windows = 0;
+bool g_quits_with_last_window = true;
 std::vector<Menu> g_menus;
 void *g_menu_context = nullptr;
 void (*g_menu_handler)(void *, int) = nullptr;
@@ -374,7 +375,7 @@ LRESULT CALLBACK window_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM
             window->controller.Reset();
             window->webview.Reset();
             window->callbacks.closed(window->callbacks.context);
-            if (--g_open_windows == 0) PostQuitMessage(0);
+            if (--g_open_windows == 0 && g_quits_with_last_window) PostQuitMessage(0);
         }
         return 0;
     case WM_NCDESTROY:
@@ -387,9 +388,147 @@ LRESULT CALLBACK window_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM
     return DefWindowProcW(hwnd, message, wparam, lparam);
 }
 
+// Tray icon and notifications: a hidden window receives the icon's messages.
+
+const wchar_t *kTrayClass = L"WingsTray";
+const UINT kTrayMessage = WM_APP + 1;
+const UINT kTrayIcon = 1;       // the app's
+const UINT kTemporaryIcon = 2;  // only while a notification shows
+HWND g_tray_window = nullptr;
+bool g_tray_shown = false;
+bool g_temporary_shown = false;
+NOTIFYICONDATAW g_tray_data{};
+HICON g_tray_icon = nullptr; // loaded from a file, ours to destroy
+std::vector<MenuItem> g_tray_items;
+void *g_tray_context = nullptr;
+void (*g_tray_handler)(void *, int) = nullptr;
+UINT g_taskbar_created = 0;
+
+NOTIFYICONDATAW tray_data(UINT id) {
+    NOTIFYICONDATAW data{};
+    data.cbSize = sizeof data;
+    data.hWnd = g_tray_window;
+    data.uID = id;
+    data.uFlags = NIF_MESSAGE | NIF_ICON;
+    data.uCallbackMessage = kTrayMessage;
+    data.hIcon = LoadIconW(nullptr, MAKEINTRESOURCEW(32512)); // IDI_APPLICATION
+    return data;
+}
+
+void remove_temporary_icon() {
+    if (!g_temporary_shown) return;
+    NOTIFYICONDATAW data = tray_data(kTemporaryIcon);
+    Shell_NotifyIconW(NIM_DELETE, &data);
+    g_temporary_shown = false;
+}
+
+void remove_tray_icon() {
+    if (g_tray_shown) Shell_NotifyIconW(NIM_DELETE, &g_tray_data);
+    g_tray_shown = false;
+    if (g_tray_icon) DestroyIcon(g_tray_icon);
+    g_tray_icon = nullptr;
+}
+
+void remove_tray_icons() {
+    remove_temporary_icon();
+    remove_tray_icon();
+}
+
+void show_tray_menu() {
+    if (g_tray_items.empty()) return;
+    HMENU menu = CreatePopupMenu();
+    for (const MenuItem &item : g_tray_items) {
+        if (item.command == 0) AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+        else AppendMenuW(menu, MF_STRING, static_cast<UINT_PTR>(item.command), item.title.c_str());
+    }
+    POINT point;
+    GetCursorPos(&point);
+    SetForegroundWindow(g_tray_window); // else the menu stays open when the user clicks elsewhere
+    int command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, point.x, point.y, 0, g_tray_window, nullptr);
+    PostMessageW(g_tray_window, WM_NULL, 0, 0);
+    DestroyMenu(menu);
+    if (command != 0 && g_tray_handler) g_tray_handler(g_tray_context, command);
+}
+
+LRESULT CALLBACK tray_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+    if (message == kTrayMessage) {
+        UINT event = LOWORD(lparam);
+        if (wparam == kTrayIcon && (event == WM_LBUTTONUP || event == WM_RBUTTONUP)) show_tray_menu();
+        if (wparam == kTemporaryIcon && (event == NIN_BALLOONHIDE || event == NIN_BALLOONTIMEOUT || event == NIN_BALLOONUSERCLICK))
+            remove_temporary_icon();
+        return 0;
+    }
+    // Explorer restarted: its icons are gone.
+    if (g_taskbar_created != 0 && message == g_taskbar_created && g_tray_shown) Shell_NotifyIconW(NIM_ADD, &g_tray_data);
+    return DefWindowProcW(hwnd, message, wparam, lparam);
+}
+
+bool make_tray_window() {
+    if (g_tray_window) return true;
+    WNDCLASSEXW windowClass{};
+    windowClass.cbSize = sizeof windowClass;
+    windowClass.lpfnWndProc = tray_procedure;
+    windowClass.hInstance = GetModuleHandleW(nullptr);
+    windowClass.lpszClassName = kTrayClass;
+    RegisterClassExW(&windowClass);
+    g_taskbar_created = RegisterWindowMessageW(L"TaskbarCreated");
+    // Hidden but top level: message-only windows don't get the TaskbarCreated broadcast.
+    g_tray_window = CreateWindowExW(0, kTrayClass, L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, windowClass.hInstance, nullptr);
+    return g_tray_window != nullptr;
+}
+
 } // namespace
 
 extern "C" {
+
+void wings_win_set_quits_with_last_window(int quits) { g_quits_with_last_window = quits != 0; }
+
+void wings_win_tray_set_handler(void *context, void (*handler)(void *, int)) {
+    g_tray_context = context;
+    g_tray_handler = handler;
+}
+
+void wings_win_tray_menu_reset(void) { g_tray_items.clear(); }
+
+void wings_win_tray_menu_add(const char *title, int command) {
+    g_tray_items.push_back(MenuItem{widen(title), command, 0, 0});
+}
+
+int wings_win_tray_show(const char *icon, const char *tooltip) {
+    if (!make_tray_window()) return 0;
+    HICON old = g_tray_icon;
+    g_tray_icon = nullptr;
+    if (icon) {
+        g_tray_icon = static_cast<HICON>(LoadImageW(nullptr, widen(icon).c_str(), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
+                                                    GetSystemMetrics(SM_CYSMICON), LR_LOADFROMFILE));
+    }
+    g_tray_data = tray_data(kTrayIcon);
+    if (g_tray_icon) g_tray_data.hIcon = g_tray_icon;
+    g_tray_data.uFlags |= NIF_TIP;
+    wcsncpy_s(g_tray_data.szTip, widen(tooltip).c_str(), _TRUNCATE);
+    g_tray_shown = Shell_NotifyIconW(g_tray_shown ? NIM_MODIFY : NIM_ADD, &g_tray_data) != FALSE;
+    if (old) DestroyIcon(old);
+    return g_tray_shown ? 1 : 0;
+}
+
+void wings_win_tray_remove(void) { remove_tray_icon(); }
+
+int wings_win_notify(const char *title, const char *body) {
+    if (!make_tray_window()) return 0;
+    if (!g_tray_shown && !g_temporary_shown) {
+        NOTIFYICONDATAW icon = tray_data(kTemporaryIcon);
+        if (!Shell_NotifyIconW(NIM_ADD, &icon)) return 0;
+        g_temporary_shown = true;
+    }
+    NOTIFYICONDATAW data = tray_data(g_tray_shown ? kTrayIcon : kTemporaryIcon);
+    data.uFlags = NIF_INFO;
+    data.dwInfoFlags = NIIF_NONE;
+    wcsncpy_s(data.szInfoTitle, widen(title).c_str(), _TRUNCATE);
+    // Windows shows nothing for an empty text.
+    std::wstring text = widen(body);
+    wcsncpy_s(data.szInfo, text.empty() ? L" " : text.c_str(), _TRUNCATE);
+    return Shell_NotifyIconW(NIM_MODIFY, &data) ? 1 : 0;
+}
 
 int wings_win_init(const char *scheme, char **error) {
     auto fail = [error](const std::string &message) {
@@ -472,7 +611,10 @@ void wings_win_run(void) {
         if (queue && woke == WAIT_OBJECT_0) _dispatch_main_queue_callback_4CF(nullptr);
         MSG message;
         while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
-            if (message.message == WM_QUIT) return;
+            if (message.message == WM_QUIT) {
+                remove_tray_icons();
+                return;
+            }
             TranslateMessage(&message);
             DispatchMessageW(&message);
         }

@@ -23,6 +23,12 @@ public final class WingsApp {
     public let options: WindowOptions
     /// The app's own menus, between the app menu and Edit/Window. Set before `run()`.
     public var menus: [AppMenu] = []
+    /// An icon with a menu in the macOS menu bar or the Windows notification area; may change at any time.
+    public var tray: Tray? {
+        didSet { if launched { showTray() } }
+    }
+    /// Whether `tray` is on screen. False on Linux, which has none.
+    public private(set) var isTrayShown = false
 
     /// Open windows, the main window first.
     public private(set) var windows: [WingsWindow] = []
@@ -56,6 +62,7 @@ public final class WingsApp {
     /// Commands behind `host.*` in page specs; every window may call them, whatever its capabilities.
     private(set) var testCommands: Set<String> = []
     private var launched = false
+    private var windowsWereOpen = false
     private var pendingWindows: [(label: String?, options: WindowOptions, path: String)] = []
     private var nextWindowNumber = 2
 
@@ -147,6 +154,7 @@ public final class WingsApp {
             }
         }
         windows.append(window)
+        windowsWereOpen = true
         return window
     }
 
@@ -233,6 +241,7 @@ public final class WingsApp {
         }
 
         launched = true
+        showTray()
         openWindow("main", options: options)
         for pending in pendingWindows {
             openWindow(pending.label, options: pending.options, path: pending.path)
@@ -264,7 +273,18 @@ public final class WingsApp {
         watchedFrontend.flatMap(DevBuildError.read).map(DevBuildError.overlayScript)
     }
 
-    private var appName: String {
+    private func showTray() {
+        var resolved = tray
+        resolved?.items = StandardMenus.resolvingEvents(tray?.items ?? []) { [unowned self] event in
+            self.keyWindow?.emit(event, Optional<String>.none)
+        }
+        isTrayShown = platform.setTray(resolved)
+        // Without an icon on screen nobody could bring a windowless app back.
+        platform.quitsWithLastWindow = !(isTrayShown && tray?.keepsAppRunning == true)
+        if platform.quitsWithLastWindow, windowsWereOpen, windows.isEmpty { quit() }
+    }
+
+    var appName: String {
         platform.bundleName ?? options.title
     }
 

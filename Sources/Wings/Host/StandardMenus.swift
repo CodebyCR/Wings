@@ -28,12 +28,7 @@ enum StandardMenus {
     ) -> [AppMenu] {
         var bar = [AppMenu(appName, [.action("Quit \(appName)", shortcut: "cmd+q", perform: actions.quit)])]
         for menu in menus {
-            bar.append(AppMenu(menu.title, menu.items.map { item in
-                guard case .emit(let event) = item.kind else { return item }
-                var action = AppMenuItem.action(item.title) { emit(event) }
-                action.shortcut = item.shortcut
-                return action
-            }))
+            bar.append(AppMenu(menu.title, resolvingEvents(menu.items, emit: emit)))
         }
         let editing = [
             ("Undo", "cmd+z", "Undo"), ("Redo", "cmd+shift+z", "Redo"), ("Cut", "cmd+x", "Cut"),
@@ -47,6 +42,16 @@ enum StandardMenus {
             .action("Close", shortcut: "cmd+w", perform: actions.close),
         ]))
         return bar
+    }
+
+    /// `items` with every `.emit` turned into an action that calls `emit(event)`.
+    static func resolvingEvents(_ items: [AppMenuItem], emit: @escaping @MainActor @Sendable (String) -> Void) -> [AppMenuItem] {
+        items.map { item in
+            guard case .emit(let event) = item.kind else { return item }
+            var action = AppMenuItem.action(item.title) { emit(event) }
+            action.shortcut = item.shortcut
+            return action
+        }
     }
 
     /// `host.menus()`: titles and shortcuts, without separators.

@@ -19,7 +19,8 @@ Plattformunabhängiger Kern ohne Fenster:
 - Dateien über `wings://app` (`AppSchemeTests`): Dekodieren des Pfads, `Range` (206/416/ignoriert).
 - Rechte pro Fenster (`CapabilitiesTests`): Commands, Streams, Binär-Commands, Events.
 - Plugins (`PluginTests`): Pfade auf echten Dateien (`FileScope`: `..`, Symlinks, Nachbarordner), Commands und Dialoge auf der
-  Fake-Plattform. Die nativen Dialoge selbst prüft kein Test: nach Änderungen von Hand öffnen.
+  Fake-Plattform. Die nativen Dialoge selbst prüft kein Test: nach Änderungen von Hand öffnen. Gleiches gilt für
+  Benachrichtigungen und das Tray-Menü.
 - Aufrufer (`CommandContextTests`): welches Fenster ruft, auf allen vier Wegen.
 - Streams über ein Neuladen hinweg (`StreamPageTests`).
 - Bridge über fetch (`BridgeOverFetchTests`): Command-Aufruf, Key/Herkunft/Format, Routing, Events in
