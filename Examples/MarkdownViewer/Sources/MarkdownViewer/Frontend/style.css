@@ -1,0 +1,39 @@
+:root {
+  color-scheme: light dark;
+  font: 16px/1.6 system-ui, sans-serif;
+  --line: light-dark(#d9d9de, #3a3a40);
+  --soft: light-dark(#f4f4f6, #26262a);
+  --link: light-dark(#0a5fc4, #6cb0ff);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; height: 100vh; display: grid;
+  grid: "header header" auto "error error" auto "outline document" 1fr / 220px 1fr;
+}
+header { grid-area: header; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .5rem 1rem; border-bottom: 1px solid var(--line); }
+#name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button { font: inherit; padding: .2rem .9rem; }
+#error { grid-area: error; margin: 0; padding: .5rem 1rem; color: light-dark(#b3261e, #ff9a92); background: var(--soft); }
+#outline { grid-area: outline; overflow: auto; padding: 1rem .5rem; border-right: 1px solid var(--line); background: var(--soft); }
+#outline a { display: block; padding: .15rem .5rem; border-radius: 4px; color: inherit; font-size: .875rem; text-decoration: none; }
+#outline a:hover { background: var(--line); }
+#outline a[data-level="2"] { padding-left: 1.25rem; }
+#outline a:is([data-level="3"], [data-level="4"], [data-level="5"], [data-level="6"]) { padding-left: 2rem; }
+#document { grid-area: document; overflow: auto; padding: 1rem 2.5rem 4rem; outline: none; }
+#document > * { max-width: 46rem; }
+h1, h2, h3 { line-height: 1.25; }
+a { color: var(--link); }
+code { font: .875em ui-monospace, monospace; background: var(--soft); padding: .1em .3em; border-radius: 4px; }
+pre { overflow: auto; padding: .8rem 1rem; border-radius: 6px; background: var(--soft); }
+pre code { padding: 0; }
+blockquote { margin-inline: 0; padding-left: 1rem; border-left: 3px solid var(--line); }
+table { border-collapse: collapse; }
+th, td { padding: .35rem .75rem; border: 1px solid var(--line); text-align: left; }
+li.task { list-style: none; display: flex; gap: .5rem; margin-left: -1.5rem; }
+li.task p { margin: 0; }
+.image { font-style: italic; }
+@media (max-width: 640px) {
+  body { grid: "header" auto "error" auto "document" 1fr / 1fr; }
+  #outline { display: none; }
+  #document { padding-inline: 1.25rem; }
+}

@@ -10,7 +10,7 @@
 Wings puts your HTML/CSS/JS (or Swift compiled to WebAssembly) into the **system webview**
 (WKWebView on macOS, WebKitGTK on Linux, WebView2 on Windows — no bundled Chromium) and lets the page call typed Swift commands.
 
-> **Early prototype.** There is no tagged release yet and the API can still change.
+> **Early.** Until 1.0 a minor version may change the API; see the [changelog](CHANGELOG.md).
 
 ```swift
 let app = WingsApp(frontend: frontendFolder, options: WindowOptions(title: "My App"))
@@ -24,112 +24,38 @@ app.commands.registerStream("progress") { (job: Job) in someAsyncSequence }   //
 app.run()
 ```
 
-Describe the commands once, as a protocol in a module shared by host and frontend (`WingsAPI`):
+Describe the commands once, as a protocol in a module shared by host and frontend, and Wings generates the registration,
+a typed Swift client and `wings.d.ts` for TypeScript:
 
 ```swift
-@WingsAPI                                     // generates GreeterAPICommands
+@WingsAPI
 public protocol GreeterAPI: Sendable {
     func greet(name: String) async throws -> String
 }
-
-struct Greeter: GreeterAPI { func greet(name: String) async throws -> String { "Hello \(name)" } }
-GreeterAPICommands.register(Greeter(), on: app.commands)                     // host
-
-let api = GreeterAPICommands.Client(Wings.invoker)                           // Swift frontend (WingsClient)
-let text = try await api.greet(name: "Chris")
-```
-
-JavaScript frontends call the same commands by name: `await wings.invoke("greet", { name: "Chris" })`.
-`wings-typegen` turns the shared module into `wings.d.ts`, so TypeScript (or JS with `// @ts-check`) checks
-command names, arguments, results and event payloads:
-
-```sh
-swift run wings-typegen Sources/MyShared --output Frontend/wings.d.ts
 ```
 
 ```js
-const text = await wings.invoke("greet", { name: "Chris" });   // JS → Swift, typed via Codable
-wings.listen("tick", (time) => console.log(time));             // events from Swift
-await wings.emit("saved", { id: 1 });                          // events to Swift
+const text = await wings.invoke("greet", { name: "Chris" });          // JS → Swift, typed via Codable
+wings.listen("tick", (time) => console.log(time));                    // events from Swift
+await wings.emit("saved", { id: 1 });                                 // events to Swift
 for await (const step of wings.stream("progress", { id: 1 })) { … }   // break cancels it in Swift
-const png = await wings.invokeBinary("thumbnail", file, { size: 256 });   // raw bytes ↔ Blob
 ```
 
-Binary commands (`app.commands.registerBinary(name) { (args: A, body: BinaryPayload) in … }`) move
-bytes over `fetch("wings://ipc/…")` instead of JSON: ~7× faster at 256 KB, ~17× at 32 MB than Base64
-in JSON ([measurements](docs/BENCHMARKS.md)). For small payloads plain `invoke` is faster.
+## Documentation
 
-Swift handles a window's events one after another, in the order the page sent them: a slow listener holds up
-later events, so start long work in a `Task`. Event names use `A-Za-z0-9-/:_` (checked the same way in Swift and JS). Streams are pull based:
-each `next()` fetches one element, so Swift never buffers for a slow page; leaving the loop, dropping
-the iterator or reloading the page cancels the sequence (`onTermination` runs).
-
-### Windows and menus
-
-```swift
-app.openWindow("settings", options: WindowOptions(title: "Settings", width: 480, height: 360,
-                                                  minWidth: 400, minHeight: 300, titleBar: .transparent),
-               path: "/settings.html")
-app.window("settings")?.emit("refresh", data)       // one window; app.emit(…) reaches all of them
-app.menus = [AppMenu("File", [.emit("New Note", shortcut: "cmd+n", event: "menu:new-note")])]
-```
-
-A window can be limited to the commands and events it needs; calls to anything else are rejected with
-`forbidden_command` / `forbidden_event`. Windows opened by its links get the same limits:
-
-```swift
-app.openWindow("viewer", options: WindowOptions(title: "Viewer", capabilities: Capabilities(commands: ["loadDocument"], events: [])))
-```
-
-Commands and listeners are shared by all windows; a handler finds out who called:
-
-```swift
-app.commands.register("closeMe") { @MainActor in app.callingWindow?.close() }   // or CommandContext.current?.windowLabel
-```
-
-The menu bar always has the app menu, Edit (so ⌘C/⌘V work in the web view) and Window. Links with
-`target="_blank"` to the app's own pages open a new Wings window.
-
-### Plugins: files, dialogs, clipboard, notifications
-
-Pages get these only if the app installs them, and `Capabilities` apply to them like to any other command:
-
-```swift
-app.install(
-    FileSystemPlugin(folders: [.init("notes", at: notesFolder, access: .readWrite)]),
-    DialogPlugin(), ClipboardPlugin(), NotificationPlugin()
-)
-```
-
-```js
-await wings.invoke("fs.writeText", { path: "$notes/todo.md", contents: "…" });
-const [path] = await wings.invoke("dialog.open", { filters: [{ name: "Text", extensions: ["md", "txt"] }] });
-const text = await wings.invoke("fs.readText", { path });      // picked by the user, so it is open now
-const bytes = await wings.invokeBinary("fs.read", undefined, { path });
-```
-
-| Plugin | Commands |
+| Guide | |
 |---|---|
-| `FileSystemPlugin` | `fs.readText`, `fs.writeText`, `fs.list`, `fs.exists`, `fs.makeDirectory`, `fs.remove`, `fs.rename`; binary: `fs.read`, `fs.write` |
-| `DialogPlugin` | `dialog.open` (`multiple`, `folder`, `filters`), `dialog.save`, `dialog.message`, `dialog.confirm` |
-| `ClipboardPlugin` | `clipboard.readText`, `clipboard.writeText` |
-| `NotificationPlugin` | `notification.show` (on macOS only from a bundled app, `wings bundle`) |
+| [Getting started](Sources/Wings/Wings.docc/GettingStarted.md) | Install the command line, create a project, add a command |
+| [Commands and events](Sources/Wings/Wings.docc/CommandsAndEvents.md) | Commands, errors, events, streams, binary data |
+| [Windows, menus and tray](Sources/Wings/Wings.docc/WindowsMenusAndTray.md) | More windows, your own menus, running in the tray |
+| [Plugins](Sources/Wings/Wings.docc/Plugins.md) | Files, dialogs, clipboard, notifications, your own plugins |
+| [Security](Sources/Wings/Wings.docc/Security.md) | What pages may do and how to limit a window |
+| [Frontends in Swift](Sources/Wings/Wings.docc/SwiftFrontends.md) | Swift → WebAssembly with ElementaryUI |
+| [Testing](Sources/Wings/Wings.docc/Testing.md) | Page specs in the real web view, mocks for unit tests |
+| [Ship your app](Sources/Wings/Wings.docc/Shipping.md) | Bundle, sign, updates |
 
-Pages reach only the folders you name and what the user picked in a dialog; `..` and symlinks that lead out are refused
-(`forbidden_path`). Swift can use the same dialogs: `await window.chooseFiles(FileDialog(.openFile))`, `await window.show(MessageDialog(title: "Saved"))`.
-For TypeScript, copy [`wings-plugins.d.ts`](JavaScript/wings-plugins.d.ts) next to your `wings.d.ts`.
-
-### Tray (macOS, Windows)
-
-```swift
-app.tray = Tray(icon: iconFile, tooltip: "My App", items: [
-    .action("Show Window") { app.openWindow("main", options: app.options) },   // or brings it to the front
-    .separator,
-    .action("Quit") { app.quit() },
-], keepsAppRunning: true)                                                      // the app stays without windows
-```
-
-Linux has no tray (GTK 4 dropped it): `app.isTrayShown` is false there and the app ends with its last window.
+`Scripts/build-docs.sh --preview` shows them with the API reference in the browser (macOS).
+[`Examples/MarkdownViewer`](Examples/MarkdownViewer) is a small, complete app.
 
 ## Status
 
@@ -172,68 +98,18 @@ Runs on **macOS** (15+), **Linux** (GTK 4 + WebKitGTK 6.0, e.g. Ubuntu 24.04+) a
 
 ## Start a project
 
-You need Swift 6.2 or newer (Xcode 26 on macOS) and the packages listed under [Status](#status). Build the `wings`
-command line from a checkout and put it on your `PATH`:
+You need Swift 6.2 or newer (Xcode 26 on macOS) and the packages listed under [Status](#status).
 
 ```sh
 git clone https://github.com/CodebyCR/Wings.git && cd Wings
 swift build --product wings
 export PATH="$(swift build --show-bin-path):$PATH"
+
+cd .. && wings new NoteTaker && cd NoteTaker     # --template swift for a frontend in Swift
+wings dev                                         # live reload
 ```
 
-Then, in the folder where your projects live:
-
-```sh
-wings new NoteTaker
-cd NoteTaker
-wings dev                                # live reload: frontend reloads, Swift rebuilds + restarts
-wings types                              # wings.d.ts from the shared module
-wings build                              # release build (first one ~2 min: compiles swift-syntax)
-wings bundle                             # signed dist/NoteTaker.app (Info.plist, icon from wings.json)
-```
-
-`wings new` creates a host app, a shared module with an `@WingsAPI` protocol, a JS frontend type-checked
-against the generated `wings.d.ts`, page specs and frontend tests with `wings-mocks.js`. Wings comes from
-GitHub, or from a local checkout with `--wings-path <folder>`.
-
-To add Wings to an existing package instead:
-
-```swift
-dependencies: [.package(url: "https://github.com/CodebyCR/Wings", branch: "main")],
-// in the target: .product(name: "Wings", package: "Wings")
-```
-
-`wings new NoteTaker --template swift` makes the frontend Swift too (ElementaryUI → WebAssembly, typed calls
-through `WingsClient`); `wings dev` and `wings build` build it. If a build fails in `wings dev`, the window keeps the last
-working page and shows the compiler's errors over it. It needs [swiftly](https://www.swift.org/swiftly/),
-Swift 6.4.3 and the Swift SDK for WebAssembly – `wings dev` tells you what is missing. The first build takes a
-few minutes, later changes show up in ~4 s.
-
-## Ship updates (macOS)
-
-`WingsUpdater` updates an app you distribute yourself, as a download from your website or GitHub. It is optional and its
-own product: apps that don't add it don't contain it. If you ship through an app store, Homebrew or winget, leave it out
-and let them update the app.
-
-```sh
-wings update-key                          # once: private key in ~/.config/wings, prints the public one
-wings release --notes notes.txt           # dist/release/: the zipped app and a signed update.json
-```
-
-```swift
-app.install(Updater(feed: URL(string: "https://github.com/you/notes/releases/latest/download/update.json")!, publicKey: "…"))
-```
-
-```js
-const update = await wings.invoke("update.check");      // { version, notes, canInstall } or null
-await wings.invoke("update.download");                  // downloaded and checked; the running app is untouched
-await wings.invoke("update.install");                   // replaces the app and starts it again
-```
-
-Upload both files of a release to the same place. The app accepts only what your key signed: the version, the app's
-identifier and the checksum. Raise `bundle.version` in `wings.json` for each release, and **back up the private key**:
-without it you can't update the apps you shipped. Each release covers the Mac's architecture it was built on. Linux can
-check for updates (pass `currentVersion` and `identifier`) but not install them; Windows can do neither yet.
+[Getting started](Sources/Wings/Wings.docc/GettingStarted.md) goes on from here.
 
 ## Work on Wings
 
@@ -241,18 +117,6 @@ check for updates (pass `currentVersion` and `identifier`) but not install them;
 swift run WingsDemo                     # opens the demo window
 WINGS_SELFTEST=1 swift run WingsDemo    # page tests: runs Tests/PageSpecs/*.js in the real webview, exit 0 = ok
 swift test
-```
-
-### Testing a frontend without the host
-
-`JavaScript/wings-mocks.js` installs a fake `wings` that behaves like the bridge (same API, errors as
-`{ code, message }`, JSON round trips), for unit tests in Node or a browser:
-
-```js
-import { mockInvoke, mockEvents, emitFromHost, clearMocks } from "./wings-mocks.js";
-mockInvoke({ counterStats: () => ({ lastCount: 0, changes: 0 }) });   // typed with mockInvoke<WingsCommands>
-const events = mockEvents();                                           // events.emitted records wings.emit
-emitFromHost("counterReset", { previousCount: 3 });                    // reaches wings.listen
 ```
 
 ### Swift → WebAssembly (toolchain check)
@@ -267,7 +131,13 @@ Scripts/wasm-check.sh             # builds Examples/WasmProbe for wasm32 and run
 
 Import `FoundationEssentials`, not `Foundation`, in Wasm code: a hello world is 12 MB instead of 51 MB.
 
-### Example: frontend in Swift (ElementaryUI)
+### Examples
+
+`Examples/MarkdownViewer`: a JavaScript frontend and a Swift core that renders Markdown files and follows changes on disk.
+
+```sh
+cd Examples/MarkdownViewer && swift run MarkdownViewer ../../README.md
+```
 
 `Examples/ElementaryCounter`: a counter written with [ElementaryUI](https://github.com/elementary-swift/elementary-ui),
 compiled to WebAssembly (Embedded Swift) and served from `wings://app` by a Wings host. Event payloads and

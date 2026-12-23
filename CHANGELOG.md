@@ -1,0 +1,19 @@
+# Changelog
+
+Versions follow [Semantic Versioning](https://semver.org). Until 1.0 a minor version (0.2) may change the API.
+
+## 0.1.0 – unreleased
+
+The first release.
+
+- **Hosts**: macOS (WKWebView), Linux (GTK 4, WebKitGTK 6.0) and Windows (WebView2, early).
+- **Bridge**: typed commands, events in both directions, streams, binary data.
+- **`@WingsAPI`**: one protocol generates the registration, a typed Swift client and TypeScript types.
+- **Windows and menus**: several windows with their own limits (`Capabilities`), menus, a tray icon on macOS and Windows.
+- **Plugins**: files, dialogs, clipboard, notifications.
+- **`wings` command line**: `new`, `dev`, `types`, `build`, `bundle`; `update-key` and `release` for updates.
+- **`WingsUpdater`**: signed updates for downloaded apps on macOS.
+- **Frontends in Swift**: compiled to WebAssembly, with a typed client.
+- **Testing**: page specs in the real web view, `wings-mocks.js` without the app.
+
+Known gaps: no Linux package or Windows installer, no notarization, no updates on Windows, no tray on Linux.

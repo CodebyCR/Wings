@@ -27,8 +27,10 @@ public struct NavigationPolicy: Sendable {
         self.allowedOrigins = allowedOrigins
     }
 
-    /// - Parameter isMainFrame: true for the window's page and for new windows
-    ///   (`target="_blank"`, `window.open`), false for iframes.
+    /// - Parameters:
+    ///   - url: where the page wants to go.
+    ///   - isMainFrame: true for the window's page and for new windows
+    ///     (`target="_blank"`, `window.open`), false for iframes.
     public func decide(_ url: URL, isMainFrame: Bool) -> NavigationDecision {
         if let origin = Origin(url), allowedOrigins.contains(origin) {
             return .allow

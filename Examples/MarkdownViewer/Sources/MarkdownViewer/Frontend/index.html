@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Markdown Viewer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <strong id="name"></strong>
+    <button id="open">Open…</button>
+  </header>
+  <p id="error" role="alert" hidden></p>
+  <nav id="outline" aria-label="Outline"></nav>
+  <main id="document" tabindex="-1"></main>
+  <!-- A file, not an inline script: the Wings CSP blocks inline scripts. -->
+  <script type="module" src="app.js"></script>
+</body>
+</html>

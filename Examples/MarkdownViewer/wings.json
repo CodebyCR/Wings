@@ -1,0 +1,13 @@
+{
+  "app" : "MarkdownViewer",
+  "bundle" : {
+    "identifier" : "com.example.markdownviewer",
+    "version" : "0.1.0"
+  },
+  "frontend" : {
+    "kind" : "js",
+    "path" : "Sources/MarkdownViewer/Frontend"
+  },
+  "shared" : "Sources/MarkdownViewerShared",
+  "types" : "Sources/MarkdownViewer/Frontend/wings.d.ts"
+}

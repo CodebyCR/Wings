@@ -74,8 +74,10 @@ public final class WingsApp {
     private let watchedFrontend: URL?
     private var frontendWatcher: FolderWatcher?
 
-    /// - Parameter frontend: Folder with `index.html` (and JS, CSS, Wasm …). In debug builds
-    ///   `WINGS_DEV_FRONTEND=<folder>` serves another folder instead and reloads the page when it changes.
+    /// - Parameters:
+    ///   - frontend: Folder with `index.html` (and JS, CSS, Wasm …). In debug builds
+    ///     `WINGS_DEV_FRONTEND=<folder>` serves another folder instead and reloads the page when it changes.
+    ///   - options: The main window's.
     public convenience init(frontend: URL, options: WindowOptions) {
         self.init(frontend: frontend, options: options, platform: makeCurrentPlatform())
     }

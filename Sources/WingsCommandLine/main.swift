@@ -27,6 +27,7 @@ let usage = """
                     create the key that signs your updates (default: ~/.config/wings/update-key)
       release [--sign <identity>] [--notes <file>] [--key <file>]
                     bundle, zip and signed update.json in dist/release/, for WingsUpdater (macOS)
+      version       print the version
 
     """
 
@@ -86,6 +87,8 @@ do {
         let notes = try option("--notes", in: &arguments).map { try String(contentsOf: URL(fileURLWithPath: $0, relativeTo: here), encoding: .utf8) }
         let key = option("--key", in: &arguments).map { URL(fileURLWithPath: $0, relativeTo: here).standardizedFileURL }
         try Release.release(root: here, config: try ProjectConfig.load(from: here), signIdentity: identity, notes: notes, keyFile: key)
+    case "version", "--version":
+        print("wings \(WingsVersion.current)")
     case "help", "--help", "-h":
         print(usage)
     default:
