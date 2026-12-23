@@ -149,18 +149,14 @@ final class WindowsWindow: PlatformWindow {
     func chooseFiles(_ dialog: FileDialog) async -> [URL] {
         guard let handle else { return [] }
         return await DialogReply<[URL]>.wait { data in
-            wings_win_file_dialog(handle, dialog.nativeMode, dialog.title, dialog.suggestedName, dialog.nativeFilters, { paths, data in
-                DialogReply<[URL]>.finish(data, dialogURLs(paths))
-            }, data)
+            wings_win_file_dialog(handle, dialog.nativeMode, dialog.title, dialog.suggestedName, dialog.nativeFilters, fileDialogDone, data)
         }
     }
 
     func show(_ dialog: MessageDialog) async -> Bool {
         guard let handle else { return false }
         return await DialogReply<Bool>.wait { data in
-            wings_win_message_dialog(handle, dialog.title, dialog.message, dialog.nativeStyle, dialog.isQuestion ? 1 : 0, { ok, data in
-                DialogReply<Bool>.finish(data, ok != 0)
-            }, data)
+            wings_win_message_dialog(handle, dialog.title, dialog.message, dialog.nativeStyle, dialog.isQuestion ? 1 : 0, messageDialogDone, data)
         }
     }
 
@@ -253,6 +249,16 @@ final class WindowsWindow: PlatformWindow {
         delegate?.windowDidClose()
         platform.windowClosed(self)
     }
+}
+
+// The dialogs call back on their own threads. These are top-level functions on purpose: a closure written inside
+// a `@MainActor` method inherits its isolation, and Swift 6 traps when it is entered from another thread.
+private func fileDialogDone(_ paths: UnsafePointer<CChar>?, _ data: UnsafeMutableRawPointer?) {
+    DialogReply<[URL]>.finish(data, dialogURLs(paths))
+}
+
+private func messageDialogDone(_ ok: Int32, _ data: UnsafeMutableRawPointer?) {
+    DialogReply<Bool>.finish(data, ok != 0)
 }
 
 /// A scheme request travelling to its answer; only touched on the main actor.
