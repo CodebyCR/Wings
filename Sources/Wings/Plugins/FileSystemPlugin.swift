@@ -99,12 +99,25 @@ public struct FileSystemPlugin: WingsPlugin {
             let from = try scope.resolve(arguments.from, for: .readWrite, target: .entry)
             let to = try scope.resolve(arguments.to, for: .readWrite, target: .entry)
             try Self.reporting(arguments.from) {
-                // Not left to moveItem: on Windows it doesn't report an existing target. The same name in another
-                // case is the file itself on most Macs and on Windows.
+                // Not left to moveItem, which reports an existing target differently on Windows. The same name in
+                // another case is the file itself on most Macs and on Windows.
                 let sameFile = from.path.lowercased() == to.path.lowercased()
                 if !sameFile, (try? FileManager.default.attributesOfItem(atPath: to.path)) != nil {
                     throw CommandError(code: "already_exists", message: "'\(arguments.to)' exists already.")
                 }
+                #if os(Windows)
+                if sameFile { // moveItem refuses to change only the case
+                    let between = from.deletingLastPathComponent().appending(path: ".wings-\(UUID().uuidString)")
+                    try FileManager.default.moveItem(at: from, to: between)
+                    do {
+                        try FileManager.default.moveItem(at: between, to: to)
+                    } catch {
+                        try? FileManager.default.moveItem(at: between, to: from)
+                        throw error
+                    }
+                    return
+                }
+                #endif
                 try FileManager.default.moveItem(at: from, to: to)
             }
             return NoOutput()
