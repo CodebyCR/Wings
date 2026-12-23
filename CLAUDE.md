@@ -4,7 +4,7 @@ Desktop-Apps mit Web-UI und Swift-Kern, nach dem Tauri-Prinzip: System-Webview s
 Browser, typisierte Commands zwischen Seite und Swift. Ziel und Alleinstellungsmerkmal: **auch das
 Frontend in Swift** (WebAssembly, z. B. ElementaryUI), mit geteilten `Codable`-Typen.
 
-- GitHub: https://github.com/CodebyCR/Wings (privat), Branch `main`
+- GitHub: https://github.com/CodebyCR/Wings (öffentlich, Apache 2.0), Branch `main` (geschützt: nur per PR, Checks macOS/Linux/Windows müssen grün sein – Job-Namen nicht umbenennen, sie sind als Pflicht-Checks eingetragen)
 - Plan und Reihenfolge: [`ROADMAP.md`](ROADMAP.md) – **nächster Schritt: M5 (Plugins & Release)** (M1–M4 erledigt; Windows-Host als Spike: auf echtem Windows 11 noch ungetestet)
 - Teststrategie: [`docs/TESTING.md`](docs/TESTING.md)
 - Recherche: [`docs/research/tauri.md`](docs/research/tauri.md), [`docs/research/landscape.md`](docs/research/landscape.md)
@@ -20,7 +20,7 @@ Jede Karte ist mit ihrem Issue verknüpft. Zugriff über den MCP-Server von Git 
 
 ```sh
 # Binary bauen (einmalig): im Git-Cockpit-Repo
-cd /Volumes/Code/Swift/Git-Cockpit/Git-Cockpit/GitCockpitCore && swift build --product gitcockpit
+cd <Git-Cockpit>/GitCockpitCore && swift build --product gitcockpit
 # MCP auf stdio (JSON-RPC, eine Nachricht pro Zeile); für Issues: GITHUB_TOKEN=$(gh auth token)
 .build/out/Products/Debug/gitcockpit mcp
 ```

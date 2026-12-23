@@ -1,13 +1,12 @@
 name: Windows
 
 # The Windows host (Win32 + WebView2): build, unit tests and the page specs in the real WebView2.
-# Windows minutes count twice as much as Linux: only changes to Swift code, specs or this setup run it.
 on:
   push:
     branches: [main]
     paths: ["Package.swift", "Package.resolved", "Sources/**", "Tests/**", "Scripts/windows/**", ".github/workflows/windows.yml"]
+  # No path filter: this job is a required check on main, a skipped one would block the PR.
   pull_request:
-    paths: ["Package.swift", "Package.resolved", "Sources/**", "Tests/**", "Scripts/windows/**", ".github/workflows/windows.yml"]
   workflow_dispatch:
 
 concurrency:
