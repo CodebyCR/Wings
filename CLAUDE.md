@@ -238,6 +238,9 @@ Wings per GitHub-URL (`branch: "main"`, Repo wird öffentlich) oder lokalem Pfad
 `wings.json` beschreibt das Projekt. `wings dev`: App mit `WINGS_DEV_FRONTEND`, beobachtet Shared (→ Typen neu,
 Neubau, Neustart) und Host-Quellen (→ Neubau, Neustart); Ctrl-C beendet auch die App. `wings build`: Release.
 Ende-zu-Ende: `Scripts/test-cli.sh` (Workflow `cli.yml`, pfadgefiltert, ohne Release-Build; macOS und Windows).
+**CLI als fertiges Programm (#77):** `Scripts/package-cli.sh` baut `wings` als einzelne Datei nach `dist/cli/` (macOS universal,
+Linux/Windows mit statischer Swift-Laufzeit) und probiert sie aus; `release.yml` hängt sie bei einem Tag an einen
+Release-Entwurf. Ressourcen der CLI deshalb mit `.embedInCode`, nie `Bundle.module` (das Bundle fehlt nach der Installation).
 **CLI unter Windows (#58):** `run` sucht Programme selbst über `PATH`/`PATHEXT` (kein `/usr/bin/env`; `.cmd` wie
 `npm.cmd` startet `CreateProcess` über cmd.exe), `.exe`-Namen und native Pfade (`HostSystem`). `wings dev/build/bundle`
 legen `WebView2Loader.dll` neben die exe (`WebView2Loader`: NuGet-Paket per System-`curl.exe`/`tar.exe`, eigenes SHA-256,

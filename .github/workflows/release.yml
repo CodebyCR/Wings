@@ -1,0 +1,120 @@
+name: Release
+
+# The `wings` command line as ready-made programs for Homebrew, winget and apt (#77). A version tag builds
+# them and puts them into a draft release; publishing the draft stays a manual step (docs/RELEASING.md).
+# Pull requests that touch the packaging, and runs started by hand, only build and keep them as artifacts.
+on:
+  push:
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+  pull_request:
+    paths:
+      - "Package.swift"
+      - "Scripts/package-cli.sh"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  version:
+    name: Tag matches the version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare the tag with WingsVersion.swift and the changelog
+        if: github.ref_type == 'tag'
+        run: |
+          grep -qF "static let current = \"$GITHUB_REF_NAME\"" Sources/WingsCLI/WingsVersion.swift \
+            || { echo "::error::WingsVersion.current is not $GITHUB_REF_NAME"; exit 1; }
+          grep -qE "^## ${GITHUB_REF_NAME//./\\.} – [0-9]" CHANGELOG.md \
+            || { echo "::error::CHANGELOG.md has no dated section for $GITHUB_REF_NAME"; exit 1; }
+
+  macos:
+    name: CLI for macOS
+    needs: version
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      # Skipped under `act`: it would switch the host's Xcode with sudo xcode-select.
+      - name: Select the newest Xcode
+        if: ${{ !env.ACT }}
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - run: Scripts/package-cli.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cli-macos
+          path: dist/cli/*
+          if-no-files-found: error
+
+  linux:
+    name: CLI for Linux (${{ matrix.arch }})
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - { arch: x86_64, runner: ubuntu-latest }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    # Debian 12: its older glibc makes the program run on Debian 12+ and Ubuntu 24.04+.
+    container: swift:6.4.3-bookworm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: Scripts/package-cli.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cli-linux-${{ matrix.arch }}
+          path: dist/cli/*
+          if-no-files-found: error
+
+  windows:
+    name: CLI for Windows
+    needs: version
+    runs-on: windows-2022 # VS 2022, see windows.yml
+    timeout-minutes: 45
+    steps:
+      # The mocks are compiled into the program: keep LF line endings.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: compnerd/gha-setup-swift@main
+        with:
+          swift-version: swift-6.4.3-release
+          swift-build: 6.4.3-RELEASE
+      - run: Scripts/package-cli.sh
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cli-windows
+          path: dist/cli/*
+          if-no-files-found: error
+
+  draft:
+    name: Draft release
+    needs: [macos, linux, windows]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cli-*
+          path: cli
+          merge-multiple: true
+      - name: Create the draft with the changelog section, the programs and their checksums
+        run: |
+          (cd cli && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+          awk -v v="$GITHUB_REF_NAME" '/^## /{on = ($2 == v); next} on' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Wings $GITHUB_REF_NAME" \
+            --notes-file notes.md cli/*
