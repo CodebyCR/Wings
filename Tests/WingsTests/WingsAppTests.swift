@@ -62,6 +62,30 @@ struct WingsAppTests {
         #expect(platform.windows[1].scripts == [#"window.wings?._emit("tick", 1);"#, #"window.wings?._emit("only", "you");"#])
     }
 
+    @Test func reportsPayloadsThatCannotBeEncoded() throws {
+        var problems: [String] = []
+        app.reportProblem = { problems.append($0) }
+        launch()
+        app.openWindow("second", options: WindowOptions(title: "Second"))
+        app.emit("ratio", Double.nan)
+        #expect(problems.count == 1) // once, not per window
+        #expect(problems.first?.contains("'ratio'") == true)
+        app.window("second")?.emit("limit", Double.infinity)
+        #expect(problems.count == 2)
+        #expect(platform.windows.allSatisfy { $0.scripts.isEmpty })
+    }
+
+    @Test func windowsKeepTheirCapabilitiesAndPassThemOn() throws {
+        launch()
+        let limited = Capabilities(commands: ["read"], events: [])
+        app.openWindow("viewer", options: WindowOptions(title: "Viewer", capabilities: limited))
+        #expect(platform.windows[0].setup.ipc.dispatcher.capabilities == .all)
+        #expect(platform.windows[1].setup.ipc.dispatcher.capabilities == limited)
+        // A link with target="_blank" must not lead out of the limits.
+        platform.windows[1].delegate?.webViewRequestsWindow(for: URL(string: "wings://app/")!)
+        #expect(platform.windows[2].setup.ipc.dispatcher.capabilities == limited)
+    }
+
     @Test func sendsMenuEventsToTheKeyOrFrontWindow() throws {
         app.menus = [AppMenu("Demo", [.emit("Hello", shortcut: "cmd+shift+h", event: "menu:hello")])]
         launch()

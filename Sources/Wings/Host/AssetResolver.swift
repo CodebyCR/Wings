@@ -15,10 +15,11 @@ public struct AssetResolver: Sendable {
         self.root = root.standardizedFileURL
     }
 
-    /// File for a request path; `/` and folders resolve to `index.html`.
+    /// File for a request path, already percent-decoded (`URL.path`): decoding again here would turn a
+    /// file named `50%25.txt` into `50%.txt`. `/` and folders resolve to `index.html`.
     /// Returns nil for paths that escape the root (`..`) or don't exist.
     public func file(for path: String) -> URL? {
-        var relative = path.removingPercentEncoding ?? path
+        var relative = path
         while relative.hasPrefix("/") { relative.removeFirst() }
         var url = root.appending(path: relative).standardizedFileURL
 
@@ -47,6 +48,17 @@ public struct AssetResolver: Sendable {
         case "gif": "image/gif"
         case "webp": "image/webp"
         case "ico": "image/x-icon"
+        case "mp4", "m4v": "video/mp4"
+        case "mov": "video/quicktime"
+        case "webm": "video/webm"
+        case "ogv": "video/ogg"
+        case "mp3": "audio/mpeg"
+        case "m4a": "audio/mp4"
+        case "aac": "audio/aac"
+        case "wav": "audio/wav"
+        case "ogg", "oga", "opus": "audio/ogg"
+        case "flac": "audio/flac"
+        case "vtt": "text/vtt"
         case "woff": "font/woff"
         case "woff2": "font/woff2"
         case "ttf": "font/ttf"

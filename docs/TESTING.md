@@ -16,6 +16,8 @@ Plattformunabhängiger Kern ohne Fenster:
 - App und Fenster auf einer Fake-Plattform (`WingsAppTests`): Fenster beim Start und gepuffert davor, Labels,
   gleicher Key/eigener Endpunkt je Fenster, Events an alle/eines, Menü-Events ans Key-/vorderste Fenster,
   Meldungen der Webview (geladen, extern, neues Fenster, geschlossen).
+- Dateien über `wings://app` (`AppSchemeTests`): Dekodieren des Pfads, `Range` (206/416/ignoriert).
+- Rechte pro Fenster (`CapabilitiesTests`): Commands, Streams, Binär-Commands, Events.
 - Bridge über fetch (`BridgeOverFetchTests`): Command-Aufruf, Key/Herkunft/Format, Routing, Events in
   Ankunftsreihenfolge, `WINGS_TRANSPORT`.
 - **Linux:** Alles bis auf die JavaScriptCore-Tests läuft auch unter Linux (CI `linux.yml`; lokal
@@ -64,7 +66,7 @@ Prüfungen, die nur ein Toolkit kann (Titelleisten-Stile gibt es nur auf macOS).
   Überspringen: `test(name, fn, { skip: "Grund" })` – zählt im Bericht als `skipped`, nicht als bestanden.
 - **Dev-Modus:** dieselben Specs mit `WINGS_DEV_URL=http://localhost:5173` gegen Vite; `csp.js` überspringt
   sich dort (Stand #2: 10 bestanden, 3 übersprungen).
-- **Specs heute:** `bridge.js` (Rundreisen, Fehlercodes, Events, API), `security.js` (Invoke-Key, iframes,
+- **Specs heute:** `assets.js` (Range-Anfragen), `bridge.js` (Rundreisen, Fehlercodes, Events, API), `security.js` (Invoke-Key, iframes,
   Navigation), `csp.js` (`eval`, Inline-Skripte, Violation-Event), `events.js` (JS → Swift, Namensregel),
   `binary.js` (alle Body-Arten, 32 MB, Bild verarbeiten, Fehlercodes, Schlüssel), Reihenfolge von 200 schnellen Events in `events.js`,
   `windows.js` (Fenster öffnen mit Optionen, gezielte und Broadcast-Events, Menüs und Kürzel, Menü-Events ans

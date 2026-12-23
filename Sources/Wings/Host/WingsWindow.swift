@@ -29,7 +29,8 @@ public final class WingsWindow {
         self.options = options
         let ipc = IPCEndpoint(dispatcher: Dispatcher(
             registry: app.commands, events: app.events, streams: streams,
-            allowedOrigins: environment.allowedOrigins, invokeKey: environment.invokeKey
+            allowedOrigins: environment.allowedOrigins, invokeKey: environment.invokeKey,
+            capabilities: options.capabilities.allowing(commands: app.testCommands)
         ))
         let setup = WebViewSetup(
             bridgeScript: BridgeMessage.bridgeScript(invokeKey: environment.invokeKey, transport: environment.transport),
@@ -62,10 +63,10 @@ public final class WingsWindow {
     public var isKey: Bool { platformWindow.isKey }
 
     /// Sends an event to `wings.listen(name, …)` callbacks in this window's page only.
+    /// A payload that can't be encoded is reported on stderr and not sent.
     /// - Precondition: `event` follows `EventName`.
     public func emit<Payload: Encodable>(_ event: String, _ payload: Payload) {
-        precondition(EventName.isValid(event), "Invalid event name '\(event)': use only \(EventName.allowedCharacters).")
-        guard let script = try? BridgeMessage.eventScript(event, payload: payload) else { return }
+        guard let script = app.eventScript(event, payload) else { return }
         platformWindow.runScript(script)
     }
 

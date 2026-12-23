@@ -11,9 +11,9 @@ import Foundation
 
 @MainActor
 public final class WingsApp {
-    public static let scheme = "wings"
+    public nonisolated static let scheme = "wings"
     /// The only origin that may run commands and stay in the window.
-    public static let appOrigin = Origin(scheme: scheme, host: "app")
+    public nonisolated static let appOrigin = Origin(scheme: scheme, host: "app")
 
     /// Commands, shared by all windows.
     public let commands = CommandRegistry()
@@ -35,6 +35,11 @@ public final class WingsApp {
     /// webview. Defaults to the system's default browser / handler.
     public lazy var openExternally: @MainActor (URL) -> Void = { [unowned self] in self.platform.openExternally($0) }
 
+    /// Where problems without a caller to throw to end up; stderr, replaced in tests.
+    var reportProblem: @MainActor (String) -> Void = { message in
+        FileHandle.standardError.write(Data("Wings: \(message)\n".utf8))
+    }
+
     /// The windowing toolkit (AppKit on macOS).
     let platform: any Platform
 
@@ -43,6 +48,8 @@ public final class WingsApp {
     /// How bridge messages travel; the platform's default unless `WINGS_TRANSPORT` forces one.
     private let transport: BridgeTransport
     private let assets: AssetResolver
+    /// Commands behind `host.*` in page specs; every window may call them, whatever its capabilities.
+    private(set) var testCommands: Set<String> = []
     private var launched = false
     private var pendingWindows: [(label: String?, options: WindowOptions, path: String)] = []
     private var nextWindowNumber = 2
@@ -165,11 +172,23 @@ public final class WingsApp {
     }
 
     /// Sends an event to `wings.listen(name, …)` callbacks in every window. To reach one window,
-    /// use `window(label)?.emit(…)`.
+    /// use `window(label)?.emit(…)`. A payload that can't be encoded is reported on stderr and not sent.
     /// - Precondition: `event` follows `EventName` (letters, digits, `-/:_`), the same rule as in the page.
     public func emit<Payload: Encodable>(_ event: String, _ payload: Payload) {
+        guard let script = eventScript(event, payload) else { return }
+        windows.forEach { $0.platformWindow.runScript(script) }
+    }
+
+    /// The script that delivers `event`, or nil – with a message on stderr – when the payload can't be
+    /// encoded (e.g. `Double.nan`): nobody waits for an event, so a dropped one must at least be visible.
+    func eventScript<Payload: Encodable>(_ event: String, _ payload: Payload) -> String? {
         precondition(EventName.isValid(event), "Invalid event name '\(event)': use only \(EventName.allowedCharacters).")
-        windows.forEach { $0.emit(event, payload) }
+        do {
+            return try BridgeMessage.eventScript(event, payload: payload)
+        } catch {
+            reportProblem("event '\(event)' was not sent, its payload can't be encoded: \(error)")
+            return nil
+        }
     }
 
     /// Sends a typed event from a shared module to every window (`Wings.events(Event.self)` in a Swift frontend).
@@ -266,6 +285,7 @@ public final class WingsApp {
 
     /// Commands behind `host.*` in page specs (only registered in a spec process).
     private func registerTestCommands(opened: OpenedURLs) {
+        testCommands = PageTestRunner.hostCommands
         commands.register(PageTestRunner.openedExternallyCommand) { opened.all }
         commands.register(PageTestRunner.openStreamsCommand) { [weak self] () async -> Int in
             guard let streams = await MainActor.run(body: { self?.mainWindow?.streams }) else { return 0 }

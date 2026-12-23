@@ -54,7 +54,8 @@ Binary commands (`app.commands.registerBinary(name) { (args: A, body: BinaryPayl
 bytes over `fetch("wings://ipc/…")` instead of JSON: ~7× faster at 256 KB, ~17× at 32 MB than Base64
 in JSON ([measurements](docs/BENCHMARKS.md)). For small payloads plain `invoke` is faster.
 
-Event names use `A-Za-z0-9-/:_` (checked the same way in Swift and JS). Streams are pull based:
+Swift handles a window's events one after another, in the order the page sent them: a slow listener holds up
+later events, so start long work in a `Task`. Event names use `A-Za-z0-9-/:_` (checked the same way in Swift and JS). Streams are pull based:
 each `next()` fetches one element, so Swift never buffers for a slow page; leaving the loop, dropping
 the iterator or reloading the page cancels the sequence (`onTermination` runs).
 
@@ -66,6 +67,13 @@ app.openWindow("settings", options: WindowOptions(title: "Settings", width: 480,
                path: "/settings.html")
 app.window("settings")?.emit("refresh", data)       // one window; app.emit(…) reaches all of them
 app.menus = [AppMenu("File", [.emit("New Note", shortcut: "cmd+n", event: "menu:new-note")])]
+```
+
+A window can be limited to the commands and events it needs; calls to anything else are rejected with
+`forbidden_command` / `forbidden_event`. Windows opened by its links get the same limits:
+
+```swift
+app.openWindow("viewer", options: WindowOptions(title: "Viewer", capabilities: Capabilities(commands: ["loadDocument"], events: [])))
 ```
 
 The menu bar always has the app menu, Edit (so ⌘C/⌘V work in the web view) and Window. Links with
@@ -80,13 +88,13 @@ Early prototype for **macOS** (15+), **Linux** (GTK 4 + WebKitGTK 6.0, e.g. Ubun
 - [x] Typed commands (`Codable` in/out, async, errors as `{ code, message }`)
 - [x] Events in both directions, streams (`AsyncSequence` → `for await`) with cancellation
 - [x] Binary commands over `wings://ipc` (raw bytes, no Base64)
-- [x] `wings://app/` scheme serving the frontend folder (path traversal blocked, `application/wasm` MIME type)
+- [x] `wings://app/` scheme serving the frontend folder (path traversal blocked, `application/wasm` MIME type, byte ranges for audio/video)
 - [x] Several windows (options: minimum size, transparent/hidden title bar, transparent background), menus
 - [x] Web Inspector toggle, dev mode (Vite, hot reload), page tests in the real webview, CI
 - [x] `@WingsAPI` macro: one protocol → command types, host registration, typed Swift client
 - [x] Generated TypeScript types (`wings-typegen` → `wings.d.ts`, checked with `tsc`)
 - [x] CLI `wings`: `new` (JS or Swift template), `dev`, `types`, `build`, `bundle` (signed `.app`)
-- [ ] Capabilities: per-window allowlist of commands
+- [x] Capabilities: per-window allowlist of commands and events
 - [x] Swift SDK for WebAssembly pinned (`.swift-version`), checked in CI
 - [x] Swift→Wasm frontend example (ElementaryUI / JavaScriptKit), page-tested in CI
 - [x] Shared types between host and Wasm (example)
@@ -94,7 +102,8 @@ Early prototype for **macOS** (15+), **Linux** (GTK 4 + WebKitGTK 6.0, e.g. Ubun
 - [x] Host behind a `Platform` protocol; bridge messages over the webview's message handler or `fetch("wings://ipc/")`
 - [x] Linux host (GTK 4 + WebKitGTK 6.0): windows, menus, all page specs green under Xvfb
 - [x] Windows host (Win32 + WebView2): windows, menus, page specs green on the CI runner
-- [ ] Linux and Windows packaging (`wings bundle`), CLI on Windows
+- [x] CLI on Windows (`wings bundle` makes a folder there)
+- [ ] Linux packaging (`wings bundle`), Windows installer
 - [ ] Plugins (dialogs, file system, tray), notarization
 
 ## Layout
