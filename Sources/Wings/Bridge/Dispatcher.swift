@@ -116,10 +116,12 @@ public struct Dispatcher: Sendable {
     public let invokeKey: String
     /// What this window's page may call.
     public let capabilities: Capabilities
+    /// The window whose page calls; handlers see it as `CommandContext.current`.
+    public let windowLabel: String?
 
     public init(
         registry: CommandRegistry, events: EventHub = EventHub(), streams: StreamTable = StreamTable(),
-        allowedOrigins: Set<Origin>, invokeKey: String, capabilities: Capabilities = .all
+        allowedOrigins: Set<Origin>, invokeKey: String, capabilities: Capabilities = .all, windowLabel: String? = nil
     ) {
         self.registry = registry
         self.events = events
@@ -127,6 +129,7 @@ public struct Dispatcher: Sendable {
         self.allowedOrigins = allowedOrigins
         self.invokeKey = invokeKey
         self.capabilities = capabilities
+        self.windowLabel = windowLabel
     }
 
     /// A fresh random key (256 bit, hex) for one app instance.
@@ -156,6 +159,21 @@ public struct Dispatcher: Sendable {
 
     /// Runs the request and returns the JSON reply for the bridge script.
     public func dispatch(_ request: InvokeRequest) async -> String {
+        await dispatch(request, page: streams.currentPage)
+    }
+
+    /// `page`: the page that sent the request (`StreamTable.currentPage` when it arrived). A stream it
+    /// opens belongs to that page, even if the page is gone by the time the command has started it.
+    func dispatch(_ request: InvokeRequest, page: Int) async -> String {
+        await withContext { await run(request, page: page) }
+    }
+
+    /// Runs `body` with this window as `CommandContext.current`.
+    func withContext<Result: Sendable>(_ body: nonisolated(nonsending) () async -> Result) async -> Result {
+        await CommandContext.$current.withValue(windowLabel.map(CommandContext.init(windowLabel:)), operation: body)
+    }
+
+    private func run(_ request: InvokeRequest, page: Int) async -> String {
         if let refusal = check(request) {
             return BridgeMessage.errorReply(refusal)
         }
@@ -169,7 +187,7 @@ public struct Dispatcher: Sendable {
                 return BridgeMessage.okReply(Data("null".utf8))
             case .streamOpen:
                 let cursor = try await registry.openStream(request.command, arguments: arguments)
-                let id = try await streams.open(cursor)
+                let id = try await streams.open(cursor, page: page)
                 return BridgeMessage.okReply(Data(#"{"id":\#(id)}"#.utf8))
             case .streamNext(let id):
                 guard let element = try await streams.next(id) else {

@@ -21,8 +21,9 @@ public final class IPCEndpoint: Sendable {
     /// Starts answering `request`. Call it synchronously, in the order requests arrive.
     public func handle(_ request: IPCRequest, reply: @escaping @Sendable (IPCResponse) async -> Void) {
         let dispatcher = dispatcher
+        let page = dispatcher.streams.currentPage // now, not when the task gets to run
         let work: @Sendable () async -> Void = {
-            await reply(await BinaryIPC.respond(to: request, dispatcher: dispatcher))
+            await reply(await BinaryIPC.respond(to: request, dispatcher: dispatcher, page: page))
         }
         if BinaryIPC.isBridgeMessage(request), BinaryIPC.bridgeRequest(request)?.kind == .emit {
             events.append(work)
@@ -39,7 +40,8 @@ public final class IPCEndpoint: Sendable {
     ) -> Bool {
         guard let request = InvokeRequest(body: body, origin: origin, isMainFrame: isMainFrame) else { return false }
         let dispatcher = dispatcher
-        let work: @Sendable () async -> Void = { await reply(await dispatcher.dispatch(request)) }
+        let page = dispatcher.streams.currentPage // now, not when the task gets to run
+        let work: @Sendable () async -> Void = { await reply(await dispatcher.dispatch(request, page: page)) }
         if request.kind == .emit {
             events.append(work)
         } else {

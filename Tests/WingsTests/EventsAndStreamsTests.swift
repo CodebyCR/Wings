@@ -222,6 +222,71 @@ struct StreamTests {
     }
 }
 
+/// Streams belong to the page that opened them (a reload must close them, but not the next page's).
+@Suite("Streams across pages")
+struct StreamPageTests {
+    let table = StreamTable()
+    let endless = AsyncStream<Int> { _ in }
+
+    func open(page: Int? = nil) async throws -> Int {
+        try await table.open(SequenceCursor(endless, name: "endless"), page: page)
+    }
+
+    func waitUntilOpen(_ count: Int) async {
+        for _ in 0..<500 where await table.openCount != count { try? await Task.sleep(for: .milliseconds(5)) }
+        #expect(await table.openCount == count)
+    }
+
+    @Test func aGonePageLosesItsStreamsButNotTheNextOnes() async throws {
+        let old = try await open()
+        table.pageGone()
+        let new = try await open() // may well run before the old streams are closed
+        await waitUntilOpen(1)
+        await #expect(throws: CommandError.self) { try await table.next(old) }
+        await table.cancel(new)
+        #expect(await table.openCount == 0)
+    }
+
+    @Test func aStreamStartedForAGonePageIsNotOpened() async throws {
+        let page = table.currentPage
+        table.pageGone() // the page reloads while the command is still starting the stream
+        do {
+            _ = try await open(page: page)
+            Issue.record("nobody would ever close it")
+        } catch let error as CommandError {
+            #expect(error.code == "stream_cancelled")
+        }
+        #expect(await table.openCount == 0)
+    }
+
+    @Test func aRequestBelongsToThePageThatWasThereWhenItArrived() async throws {
+        let registry = CommandRegistry()
+        let (started, start) = AsyncStream<Void>.makeStream()
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        registry.registerStream("slow") {
+            start.yield()
+            for await _ in gate { break }
+            return AsyncStream<Int> { _ in }
+        }
+        let endpoint = IPCEndpoint(dispatcher: Dispatcher(
+            registry: registry, streams: table, allowedOrigins: [WingsApp.appOrigin], invokeKey: "k"
+        ))
+        let reply = await withCheckedContinuation { continuation in
+            let accepted = endpoint.handleMessage(
+                body: ["kind": "stream.open", "command": "slow", "key": "k"], origin: URL(string: "wings://app"), isMainFrame: true
+            ) { continuation.resume(returning: $0) }
+            #expect(accepted)
+            Task {
+                for await _ in started { break }
+                table.pageGone()
+                release.yield()
+            }
+        }
+        #expect(reply.contains("stream_cancelled"))
+        #expect(await table.openCount == 0)
+    }
+}
+
 @Suite("Dispatcher kinds")
 struct DispatcherKindTests {
     let registry = CommandRegistry()

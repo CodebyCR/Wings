@@ -68,11 +68,18 @@ public enum BinaryIPC {
 
     /// Handles a bridge message or a binary command (see the file header).
     public static func respond(to request: IPCRequest, dispatcher: Dispatcher) async -> IPCResponse {
+        await respond(to: request, dispatcher: dispatcher, page: dispatcher.streams.currentPage)
+    }
+
+    /// `page`: see `Dispatcher.dispatch(_:page:)`.
+    static func respond(to request: IPCRequest, dispatcher: Dispatcher, page: Int) async -> IPCResponse {
         guard isBridgeMessage(request) else {
-            return await respond(
-                to: request, registry: dispatcher.registry, allowedOrigins: dispatcher.allowedOrigins, invokeKey: dispatcher.invokeKey,
-                capabilities: dispatcher.capabilities
-            )
+            return await dispatcher.withContext {
+                await respond(
+                    to: request, registry: dispatcher.registry, allowedOrigins: dispatcher.allowedOrigins,
+                    invokeKey: dispatcher.invokeKey, capabilities: dispatcher.capabilities
+                )
+            }
         }
         let (cors, refusal) = gate(request, allowedOrigins: dispatcher.allowedOrigins)
         if let refusal { return refusal }
@@ -80,7 +87,7 @@ public enum BinaryIPC {
         guard let invoke = bridgeRequest(request) else {
             return failure(400, CommandError(code: "malformed_message", message: "Not a Wings bridge message."), cors: cors)
         }
-        let reply = await dispatcher.dispatch(invoke)
+        let reply = await dispatcher.dispatch(invoke, page: page)
         var headers = cors
         headers["Content-Type"] = "application/json"
         headers["Cache-Control"] = "no-store"

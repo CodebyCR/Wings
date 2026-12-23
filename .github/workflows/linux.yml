@@ -23,7 +23,7 @@ jobs:
     container: swift:6.4.3-noble
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Keep in sync with Scripts/linux/Dockerfile.
       - name: WebKitGTK and a virtual display
@@ -34,7 +34,7 @@ jobs:
           pkg-config --modversion webkitgtk-6.0 gtk4
 
       - name: Cache .build
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .build
           key: spm-linux-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ hashFiles('Sources/**', 'Tests/**/*.swift') }}
@@ -56,7 +56,7 @@ jobs:
 
       - name: Upload page test report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: page-test-report-linux
           path: page-test-report-linux.json

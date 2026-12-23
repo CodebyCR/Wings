@@ -112,6 +112,19 @@ test("links to our own pages open a new window", async () => {
   await wings.invoke("closeWindow", { label: opened.label, message: "" });
 });
 
+test("reloading a page closes its streams, and the bridge works again", async () => {
+  await inSecond('window.__clock = wings.stream("clock"); await window.__clock.next(); window.__before = true; return "ok";');
+  expect("open", await host.openStreams("second"), 1);
+  await inSecond('setTimeout(() => location.reload(), 0); return "ok";');
+  await eventually(async () => (await inSecond('return !window.__before && document.readyState === "complete" && typeof wings === "object" ? "ok" : null')) === "ok", { timeout: 5000 });
+  await eventually(async () => (await host.openStreams("second")) === 0);
+  expect("invoke", (await inSecond('return await wings.invoke("greet", { name: "again" });')).startsWith("Hello again"), true);
+  expect("a new stream stays open", await inSecond('window.__clock = wings.stream("clock"); return typeof (await window.__clock.next()).value;'), "string");
+  expect("open again", await host.openStreams("second"), 1);
+  await inSecond('await window.__clock.return(); return "ok";');
+  expect("closed", await host.openStreams("second"), 0);
+});
+
 test("transparent and hidden title bar windows", async () => {
   await open({ label: "glass", path: "/second.html", title: "Glass", transparent: true, titleBar: "hidden" });
   const glass = await eventually(async () => (await host.windows()).find((w) => w.label === "glass"));

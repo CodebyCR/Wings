@@ -121,14 +121,17 @@ public enum Commands {
     private static func buildFrontend(root: URL, config: ProjectConfig) throws {
         let started = Date()
         let app = root.appending(path: config.frontend.path).appending(path: "app/index.js")
-        if !FileManager.default.fileExists(atPath: app.path) {
+        let firstBuild = !FileManager.default.fileExists(atPath: app.path)
+        if firstBuild {
             print("wings dev: first build of the Swift frontend – this takes a few minutes (swift-syntax, ElementaryUI for Wasm) …")
         }
         do {
-            try WasmFrontend.build(root: root, config: config, optimize: false)
+            try WasmFrontend.build(root: root, config: config, optimize: false, showProgress: firstBuild)
             print("wings dev: frontend built (\(Int(Date().timeIntervalSince(started) * 1000)) ms)")
         } catch let error as CLIError where error.description.hasPrefix("frontend build failed") {
             print("wings dev: \(error.description)")
+            // The running app shows it over the page (Wings: DevBuildError).
+            try? WasmFrontend.writeBuildError(error.description, to: root.appending(path: config.frontend.path))
         }
     }
 

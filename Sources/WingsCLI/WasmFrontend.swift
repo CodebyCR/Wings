@@ -42,7 +42,8 @@ public enum WasmFrontend {
     }
 
     /// Builds the frontend into `<frontend.path>/app`. `optimize: false` skips wasm-opt (dev loop).
-    public static func build(root: URL, config: ProjectConfig, optimize: Bool) throws {
+    /// `showProgress` passes the build's output on while it runs: a first build takes minutes.
+    public static func build(root: URL, config: ProjectConfig, optimize: Bool, showProgress: Bool = false) throws {
         guard let packagePath = config.frontend.package else {
             throw CLIError("wings.json: frontend.package is missing (the Swift package of the frontend).")
         }
@@ -57,14 +58,26 @@ public enum WasmFrontend {
                          "--allow-writing-to-directory", staging.path, "js", "-c", "release", "--output", staging.path]
         if let product = config.frontend.product { arguments += ["--product", product] }
         if !optimize { arguments.append("--no-optimize") }
-        let result = try run(arguments, in: package, capture: true)
-        guard result.status == 0 else {
-            let errors = result.output.split(separator: "\n").filter { $0.contains("error:") }.prefix(12)
-            throw CLIError("frontend build failed:\n" + (errors.isEmpty ? result.output.suffix(2000).description : errors.joined(separator: "\n")))
-        }
+        let result = try run(arguments, in: package, capture: true, echo: showProgress)
+        guard result.status == 0 else { throw CLIError("frontend build failed:\n" + errorSummary(of: result.output)) }
         try vendorWASIShim(in: staging)
         try? FileManager.default.removeItem(at: final)
         try FileManager.default.moveItem(at: staging, to: final)
+    }
+
+    /// The compiler's error lines, or the end of the output if there are none.
+    static func errorSummary(of output: String) -> String {
+        let errors = output.split(whereSeparator: \.isNewline).filter { $0.contains("error:") }.prefix(12)
+        return errors.isEmpty ? String(output.suffix(2000)) : errors.joined(separator: "\n")
+    }
+
+    /// Same path as `DevBuildError.path` in Wings. The next successful build replaces `app/`, and with it this file.
+    static let buildErrorPath = "app/.build-error.txt"
+
+    static func writeBuildError(_ message: String, to frontend: URL) throws {
+        let file = frontend.appending(path: buildErrorPath)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(message.utf8).write(to: file)
     }
 
     /// PackageToJS imports its WASI shim by npm name, which a page can't resolve without a bundler (and a

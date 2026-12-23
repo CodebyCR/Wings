@@ -61,9 +61,11 @@ public struct CLIError: Error, CustomStringConvertible {
     public init(_ description: String) { self.description = description }
 }
 
-/// Runs a program and waits; output goes to this terminal unless captured.
+/// Runs a program and waits; output goes to this terminal unless captured. `echo` shows captured output, too.
 @discardableResult
-func run(_ arguments: [String], in directory: URL, environment: [String: String] = [:], capture: Bool = false) throws -> (status: Int32, output: String) {
+func run(
+    _ arguments: [String], in directory: URL, environment: [String: String] = [:], capture: Bool = false, echo: Bool = false
+) throws -> (status: Int32, output: String) {
     let process = Process()
     let fullEnvironment = ProcessInfo.processInfo.environment.merging(environment) { $1 }
     if HostSystem.isWindows {
@@ -85,7 +87,13 @@ func run(_ arguments: [String], in directory: URL, environment: [String: String]
         process.standardError = pipe
     }
     try process.run()
-    let data = capture ? pipe.fileHandleForReading.readDataToEndOfFile() : Data()
+    var data = Data()
+    if capture {
+        while case let chunk = pipe.fileHandleForReading.availableData, !chunk.isEmpty {
+            data += chunk
+            if echo { FileHandle.standardOutput.write(chunk) }
+        }
+    }
     process.waitUntilExit()
     return (process.terminationStatus, String(decoding: data, as: UTF8.self))
 }

@@ -27,7 +27,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Skipped under `act`: it would switch the host's Xcode with sudo xcode-select.
       - name: Select the newest Xcode
@@ -38,7 +38,7 @@ jobs:
 
       - name: Cache .build
         if: ${{ !env.ACT }}
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .build
           key: spm-cli-${{ runner.os }}-${{ hashFiles('Package.swift') }}-${{ hashFiles('Sources/**') }}
@@ -60,7 +60,7 @@ jobs:
         shell: bash
     steps:
       - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: compnerd/gha-setup-swift@main
         with:

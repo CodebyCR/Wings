@@ -66,8 +66,8 @@ const host = Object.freeze({
   platform: /Macintosh/.test(navigator.userAgent) ? "macos" : /Windows/.test(navigator.userAgent) ? "windows" : "linux",
   /** URLs handed to `WingsApp.openExternally` (recorded instead of opening a browser). */
   openedExternally: () => wings.invoke("__wings_test_openedExternally"),
-  /** Number of streams Swift still holds open for this page. */
-  openStreams: () => wings.invoke("__wings_test_openStreams"),
+  /** Number of streams Swift still holds open for a window's page. */
+  openStreams: (label = "main") => wings.invoke("__wings_test_openStreams", { label }),
   /** Open windows: label, title, url, size, minimum size, title bar, opacity, key. */
   windows: () => wings.invoke("__wings_test_windows"),
   /** Runs `script` (body of an async function, should return a string) in another window's page. */
