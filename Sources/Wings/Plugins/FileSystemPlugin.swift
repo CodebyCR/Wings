@@ -98,7 +98,15 @@ public struct FileSystemPlugin: WingsPlugin {
         commands.register("fs.rename") { (arguments: Rename) in
             let from = try scope.resolve(arguments.from, for: .readWrite, target: .entry)
             let to = try scope.resolve(arguments.to, for: .readWrite, target: .entry)
-            try Self.reporting(arguments.from) { try FileManager.default.moveItem(at: from, to: to) }
+            try Self.reporting(arguments.from) {
+                // Not left to moveItem: on Windows it doesn't report an existing target. The same name in another
+                // case is the file itself on most Macs and on Windows.
+                let sameFile = from.path.lowercased() == to.path.lowercased()
+                if !sameFile, (try? FileManager.default.attributesOfItem(atPath: to.path)) != nil {
+                    throw CommandError(code: "already_exists", message: "'\(arguments.to)' exists already.")
+                }
+                try FileManager.default.moveItem(at: from, to: to)
+            }
             return NoOutput()
         }
     }

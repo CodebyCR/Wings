@@ -144,6 +144,9 @@ struct PluginTests {
         #expect(try await call("fs.readText", ["path": "$notes/bytes"]) as? String == "!not_text")
         for name in ["one", "two"] { _ = try await call("fs.writeText", ["path": "$notes/\(name)", "contents": name]) }
         #expect(try await call("fs.rename", ["from": "$notes/one", "to": "$notes/two"]) as? String == "!already_exists")
+        #expect(try await call("fs.readText", ["path": "$notes/two"]) as? String == "two") // not overwritten
+        #expect(try await call("fs.readText", ["path": "$notes/one"]) as? String == "one")
+        #expect(try await call("fs.rename", ["from": "$notes/one", "to": "$notes/ONE"]) == nil)
     }
 
     @Test func aPickedFileIsOpenAfterwards() async throws {
