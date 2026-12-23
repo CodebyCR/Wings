@@ -35,6 +35,11 @@ public enum PageTestRunner {
     public static let focusWindowCommand = "__wings_test_focus"
     public static let menusCommand = "__wings_test_menus"
     public static let performMenuCommand = "__wings_test_performMenu"
+    /// All of them; a spec may call them from windows with limited `Capabilities` too.
+    static let hostCommands: Set<String> = [
+        openedExternallyCommand, openStreamsCommand, windowsCommand, evaluateInWindowCommand,
+        focusWindowCommand, menusCommand, performMenuCommand,
+    ]
 
     public struct WindowInfo: Codable, Sendable, Equatable {
         public var label: String

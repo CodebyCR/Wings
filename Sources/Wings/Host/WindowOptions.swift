@@ -38,12 +38,16 @@ public struct WindowOptions: Sendable {
     /// See-through window: no window or page background, so a page with a transparent `body` shows
     /// the desktop (or blur via CSS `backdrop-filter`).
     public var transparent: Bool
+    /// Which commands and events the window's page may use; everything by default. Windows the page opens
+    /// with `target="_blank"` or `window.open` get the same.
+    public var capabilities: Capabilities
 
     public init(
         title: String, width: Double = 900, height: Double = 600, resizable: Bool = true,
         developerTools: Bool = true, contentSecurityPolicy: String? = ContentSecurityPolicy.default,
         devServerURL: URL? = nil, minWidth: Double? = nil, minHeight: Double? = nil,
-        titleBar: TitleBar = .standard, transparent: Bool = false
+        titleBar: TitleBar = .standard, transparent: Bool = false,
+        capabilities: Capabilities = .all
     ) {
         self.title = title
         self.width = width
@@ -56,5 +60,6 @@ public struct WindowOptions: Sendable {
         self.minHeight = minHeight
         self.titleBar = titleBar
         self.transparent = transparent
+        self.capabilities = capabilities
     }
 }

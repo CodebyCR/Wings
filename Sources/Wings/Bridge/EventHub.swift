@@ -47,6 +47,10 @@ public final class EventHub: @unchecked Sendable {
 
     /// Calls `handler` with the decoded payload each time the page emits `event`.
     /// The page's `wings.emit` promise resolves once every handler has returned.
+    ///
+    /// Events of a window are handled one after another, in the order the page sent them, whatever their
+    /// names. So a slow handler holds up all later events of that window: return quickly and start long
+    /// work in a `Task`. Never wait in a handler for something the page does after another `wings.emit`.
     /// - Precondition: `event` follows `EventName` (letters, digits, `-/:_`).
     @discardableResult
     public func listen<Payload: Decodable & Sendable>(

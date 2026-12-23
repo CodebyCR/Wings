@@ -123,6 +123,21 @@ test("transparent and hidden title bar windows", async () => {
   await wings.invoke("closeWindow", { label: "glass", message: "" });
 });
 
+test("a window calls only the commands it may", async () => {
+  await open({ label: "limited", path: "/second.html", title: "Limited", commands: ["greet"] });
+  const inLimited = (script) => host.evaluateIn("limited", script);
+  // Not just readyState: the empty page before the first navigation is "complete" too.
+  await eventually(async () => (await inLimited('return location.pathname === "/second.html" && document.readyState === "complete" && typeof wings === "object" ? "ok" : null')) === "ok", { timeout: 5000 });
+  const code = (call) => inLimited(`try { await ${call}; return "ok"; } catch (error) { return error.code; }`);
+  expect("allowed", await code('wings.invoke("greet", { name: "x" })'), "ok");
+  expect("invoke", await code('wings.invoke("systemInfo")'), "forbidden_command");
+  expect("unknown command", await code('wings.invoke("noSuchCommand")'), "forbidden_command");
+  expect("stream", await code('wings.stream("clock").next()'), "forbidden_command");
+  expect("binary", await code('wings.invokeBinary("echoBytes", "x")'), "forbidden_command");
+  expect("main window", typeof (await wings.invoke("systemInfo")).hostName, "string");
+  await wings.invoke("closeWindow", { label: "limited", message: "" });
+});
+
 test("closing a window removes it", async () => {
   expect("closed", await wings.invoke("closeWindow", { label: "second", message: "" }), true);
   await eventually(async () => (await labels()) === "main");

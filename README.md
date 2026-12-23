@@ -1,11 +1,17 @@
 # Wings 🪽
 
-[![CI](https://github.com/CodebyCR/Wings/actions/workflows/ci.yml/badge.svg)](https://github.com/CodebyCR/Wings/actions/workflows/ci.yml)
+[![CI](https://github.com/CodebyCR/Wings/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CodebyCR/Wings/actions/workflows/ci.yml)
+[![Linux](https://github.com/CodebyCR/Wings/actions/workflows/linux.yml/badge.svg?branch=main)](https://github.com/CodebyCR/Wings/actions/workflows/linux.yml)
+[![Windows](https://github.com/CodebyCR/Wings/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/CodebyCR/Wings/actions/workflows/windows.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 **Desktop apps with a web UI and a Swift core — the idea of [Tauri](https://tauri.app), in Swift.**
 
 Wings puts your HTML/CSS/JS (or Swift compiled to WebAssembly) into the **system webview**
-(WKWebView on macOS — no bundled Chromium) and lets the page call typed Swift commands.
+(WKWebView on macOS, WebKitGTK on Linux, WebView2 on Windows — no bundled Chromium) and lets the page call typed Swift commands.
+
+> **Early prototype.** There is no tagged release yet and the API can still change. Windows is only tested on
+> the CI runner so far.
 
 ```swift
 let app = WingsApp(frontend: frontendFolder, options: WindowOptions(title: "My App"))
@@ -54,7 +60,8 @@ Binary commands (`app.commands.registerBinary(name) { (args: A, body: BinaryPayl
 bytes over `fetch("wings://ipc/…")` instead of JSON: ~7× faster at 256 KB, ~17× at 32 MB than Base64
 in JSON ([measurements](docs/BENCHMARKS.md)). For small payloads plain `invoke` is faster.
 
-Event names use `A-Za-z0-9-/:_` (checked the same way in Swift and JS). Streams are pull based:
+Swift handles a window's events one after another, in the order the page sent them: a slow listener holds up
+later events, so start long work in a `Task`. Event names use `A-Za-z0-9-/:_` (checked the same way in Swift and JS). Streams are pull based:
 each `next()` fetches one element, so Swift never buffers for a slow page; leaving the loop, dropping
 the iterator or reloading the page cancels the sequence (`onTermination` runs).
 
@@ -68,25 +75,32 @@ app.window("settings")?.emit("refresh", data)       // one window; app.emit(…)
 app.menus = [AppMenu("File", [.emit("New Note", shortcut: "cmd+n", event: "menu:new-note")])]
 ```
 
+A window can be limited to the commands and events it needs; calls to anything else are rejected with
+`forbidden_command` / `forbidden_event`. Windows opened by its links get the same limits:
+
+```swift
+app.openWindow("viewer", options: WindowOptions(title: "Viewer", capabilities: Capabilities(commands: ["loadDocument"], events: [])))
+```
+
 The menu bar always has the app menu, Edit (so ⌘C/⌘V work in the web view) and Window. Links with
 `target="_blank"` to the app's own pages open a new Wings window.
 
 ## Status
 
-Early prototype for **macOS** (15+), **Linux** (GTK 4 + WebKitGTK 6.0, e.g. Ubuntu 24.04+) and **Windows**
+Runs on **macOS** (15+), **Linux** (GTK 4 + WebKitGTK 6.0, e.g. Ubuntu 24.04+) and **Windows**
 (Win32 + WebView2, early), Swift 6.2+. On Linux install `libwebkitgtk-6.0-dev`; on Windows run
 `Scripts/windows/fetch-webview2.ps1 -Copy .build/debug` once (WebView2 SDK headers, `WebView2Loader.dll`).
 
 - [x] Typed commands (`Codable` in/out, async, errors as `{ code, message }`)
 - [x] Events in both directions, streams (`AsyncSequence` → `for await`) with cancellation
 - [x] Binary commands over `wings://ipc` (raw bytes, no Base64)
-- [x] `wings://app/` scheme serving the frontend folder (path traversal blocked, `application/wasm` MIME type)
+- [x] `wings://app/` scheme serving the frontend folder (path traversal blocked, `application/wasm` MIME type, byte ranges for audio/video)
 - [x] Several windows (options: minimum size, transparent/hidden title bar, transparent background), menus
 - [x] Web Inspector toggle, dev mode (Vite, hot reload), page tests in the real webview, CI
 - [x] `@WingsAPI` macro: one protocol → command types, host registration, typed Swift client
 - [x] Generated TypeScript types (`wings-typegen` → `wings.d.ts`, checked with `tsc`)
 - [x] CLI `wings`: `new` (JS or Swift template), `dev`, `types`, `build`, `bundle` (signed `.app`)
-- [ ] Capabilities: per-window allowlist of commands
+- [x] Capabilities: per-window allowlist of commands and events
 - [x] Swift SDK for WebAssembly pinned (`.swift-version`), checked in CI
 - [x] Swift→Wasm frontend example (ElementaryUI / JavaScriptKit), page-tested in CI
 - [x] Shared types between host and Wasm (example)
@@ -94,7 +108,8 @@ Early prototype for **macOS** (15+), **Linux** (GTK 4 + WebKitGTK 6.0, e.g. Ubun
 - [x] Host behind a `Platform` protocol; bridge messages over the webview's message handler or `fetch("wings://ipc/")`
 - [x] Linux host (GTK 4 + WebKitGTK 6.0): windows, menus, all page specs green under Xvfb
 - [x] Windows host (Win32 + WebView2): windows, menus, page specs green on the CI runner
-- [ ] Linux and Windows packaging (`wings bundle`), CLI on Windows
+- [x] CLI on Windows (`wings bundle` makes a folder there)
+- [ ] Linux packaging (`wings bundle`), Windows installer
 - [ ] Plugins (dialogs, file system, tray), notarization
 
 ## Layout
@@ -108,8 +123,19 @@ Early prototype for **macOS** (15+), **Linux** (GTK 4 + WebKitGTK 6.0, e.g. Ubun
 
 ## Start a project
 
+You need Swift 6.2 or newer (Xcode 26 on macOS) and the packages listed under [Status](#status). Build the `wings`
+command line from a checkout and put it on your `PATH`:
+
 ```sh
-swift run wings new NoteTaker            # in a checkout of this repo; or build the `wings` product once
+git clone https://github.com/CodebyCR/Wings.git && cd Wings
+swift build --product wings
+export PATH="$(swift build --show-bin-path):$PATH"
+```
+
+Then, in the folder where your projects live:
+
+```sh
+wings new NoteTaker
 cd NoteTaker
 wings dev                                # live reload: frontend reloads, Swift rebuilds + restarts
 wings types                              # wings.d.ts from the shared module
@@ -121,12 +147,19 @@ wings bundle                             # signed dist/NoteTaker.app (Info.plist
 against the generated `wings.d.ts`, page specs and frontend tests with `wings-mocks.js`. Wings comes from
 GitHub, or from a local checkout with `--wings-path <folder>`.
 
+To add Wings to an existing package instead:
+
+```swift
+dependencies: [.package(url: "https://github.com/CodebyCR/Wings", branch: "main")],
+// in the target: .product(name: "Wings", package: "Wings")
+```
+
 `wings new NoteTaker --template swift` makes the frontend Swift too (ElementaryUI → WebAssembly, typed calls
 through `WingsClient`); `wings dev` and `wings build` build it. It needs [swiftly](https://www.swift.org/swiftly/),
 Swift 6.4.3 and the Swift SDK for WebAssembly – `wings dev` tells you what is missing. The first build takes a
 few minutes, later changes show up in ~4 s.
 
-## Run
+## Work on Wings
 
 ```sh
 swift run WingsDemo                     # opens the demo window
@@ -193,3 +226,15 @@ WINGS_DEV_URL=http://localhost:5173 swift run WingsDemo     # from the repo root
 
 In code: `WindowOptions(title: "My App", devServerURL: URL(string: "http://localhost:5173"))`;
 `WINGS_DEV_URL` overrides it. Release builds ignore both.
+
+## Contributing
+
+Bug reports and ideas are welcome as [issues](https://github.com/CodebyCR/Wings/issues) (many are in German;
+English is fine). Changes go through pull requests into `main`; the macOS, Linux and Windows checks have to pass.
+How the tests work is described in [`docs/TESTING.md`](docs/TESTING.md), what comes next in [`ROADMAP.md`](ROADMAP.md).
+
+## License
+
+Wings is licensed under the [Apache License 2.0](LICENSE). The WebView2 SDK headers in
+`Sources/CWingsWebView2/vendor` are Microsoft's, under the BSD license in
+[`LICENSE.txt`](Sources/CWingsWebView2/vendor/LICENSE.txt).

@@ -67,16 +67,7 @@ jobs:
           swift-version: swift-6.4.3-release
           swift-build: 6.4.3-RELEASE
 
-      - name: Cache .build
-        uses: actions/cache@v4
-        with:
-          # Without dependency checkouts: the cache breaks their symlinks on Windows (see windows.yml).
-          path: |
-            .build
-            !.build/checkouts
-            !.build/repositories
-          key: spm-cli-windows-${{ hashFiles('Package.swift') }}-${{ hashFiles('Sources/**') }}
-          restore-keys: spm-cli-windows-${{ hashFiles('Package.swift') }}-
+      # No .build cache: restoring it fails on symlinks and leaves a half-filled .build that doesn't build.
 
       - name: wings new, build, page specs, tsc, frontend tests
         env:

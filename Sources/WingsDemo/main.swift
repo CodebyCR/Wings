@@ -52,6 +52,8 @@ struct OpenWindowArguments: Codable, Sendable {
     /// "standard", "transparent" or "hidden".
     var titleBar: String?
     var transparent: Bool?
+    /// Commands the window's page may call; all if omitted.
+    var commands: [String]?
 }
 
 struct WindowMessage: Codable, Sendable {
@@ -140,7 +142,8 @@ MainActor.assumeIsolated {
         let options = WindowOptions(
             title: arguments.title, width: arguments.width ?? 480, height: arguments.height ?? 320,
             minWidth: arguments.minWidth, minHeight: arguments.minHeight, titleBar: titleBar,
-            transparent: arguments.transparent ?? false
+            transparent: arguments.transparent ?? false,
+            capabilities: Capabilities(commands: arguments.commands.map(Set.init))
         )
         return app.openWindow(arguments.label, options: options, path: arguments.path)?.label
     }

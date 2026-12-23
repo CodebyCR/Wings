@@ -70,7 +70,8 @@ public enum BinaryIPC {
     public static func respond(to request: IPCRequest, dispatcher: Dispatcher) async -> IPCResponse {
         guard isBridgeMessage(request) else {
             return await respond(
-                to: request, registry: dispatcher.registry, allowedOrigins: dispatcher.allowedOrigins, invokeKey: dispatcher.invokeKey
+                to: request, registry: dispatcher.registry, allowedOrigins: dispatcher.allowedOrigins, invokeKey: dispatcher.invokeKey,
+                capabilities: dispatcher.capabilities
             )
         }
         let (cors, refusal) = gate(request, allowedOrigins: dispatcher.allowedOrigins)
@@ -130,7 +131,8 @@ public enum BinaryIPC {
     /// Handles one binary command: answers CORS preflights, checks origin and key, runs the command.
     /// Errors come back as JSON `{ code, message }` with a 4xx/5xx status.
     public static func respond(
-        to request: IPCRequest, registry: CommandRegistry, allowedOrigins: Set<Origin>, invokeKey: String
+        to request: IPCRequest, registry: CommandRegistry, allowedOrigins: Set<Origin>, invokeKey: String,
+        capabilities: Capabilities = .all
     ) async -> IPCResponse {
         let (cors, refusal) = gate(request, allowedOrigins: allowedOrigins)
         if let refusal { return refusal }
@@ -144,6 +146,7 @@ public enum BinaryIPC {
             return failure(404, CommandError(code: "unknown_command", message: "Not an IPC URL: \(request.url.absoluteString)"))
         }
         let command = String(request.url.path(percentEncoded: false).drop(while: { $0 == "/" }))
+        if let refusal = capabilities.refusal(command: command) { return failure(403, refusal) }
 
         let argumentsJSON = request.header(argumentsHeader).map { $0.removingPercentEncoding ?? $0 } ?? "{}"
         let body = BinaryPayload(request.body, contentType: request.header("Content-Type") ?? "application/octet-stream")

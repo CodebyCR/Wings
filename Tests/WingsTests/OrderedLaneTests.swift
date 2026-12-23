@@ -43,6 +43,42 @@ struct OrderedLaneTests {
         #expect(log.all != Array(0..<100))
     }
 
+    /// The price of the order: a listener that is still running holds up later events, whatever their
+    /// name. Work it hands to a `Task` doesn't (see `EventHub.listen`).
+    @Test(arguments: [false, true])
+    func aRunningListenerHoldsUpLaterEvents(usesTask: Bool) async {
+        let events = EventHub()
+        let log = Log()
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        events.listen("slow") { (_: Int) in
+            let work = Task { for await _ in gate { break }; log.append(1) }
+            if !usesTask { await work.value }
+        }
+        events.listen("quick") { (_: Int) in log.append(2) }
+        let endpoint = IPCEndpoint(dispatcher: Dispatcher(
+            registry: CommandRegistry(), events: events, allowedOrigins: [WingsApp.appOrigin], invokeKey: "k"
+        ))
+        let (replies, replied) = AsyncStream<Void>.makeStream()
+        for name in ["slow", "quick"] {
+            let body: [String: Any] = ["kind": "emit", "command": name, "arguments": "1", "key": "k"]
+            #expect(endpoint.handleMessage(body: body, origin: URL(string: "wings://app"), isMainFrame: true) { _ in replied.yield() })
+        }
+        var iterator = replies.makeAsyncIterator()
+        if usesTask {
+            await iterator.next()
+            await iterator.next()
+            #expect(log.all == [2])
+            open.yield()
+        } else {
+            try? await Task.sleep(for: .milliseconds(50))
+            #expect(log.all.isEmpty)
+            open.yield()
+            await iterator.next()
+            await iterator.next()
+            #expect(log.all == [1, 2])
+        }
+    }
+
     @Test func eventsThroughTheDispatcherArriveInOrder() async {
         let registry = CommandRegistry()
         let events = EventHub()

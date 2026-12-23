@@ -4,13 +4,12 @@ name: Linux
 # Same packages as Scripts/linux/Dockerfile, which the local check uses with Apple `container`:
 #   Scripts/linux/run.sh swift test
 #   Scripts/linux/run.sh Scripts/linux/page-tests.sh
-# Linux minutes are cheap (×1), but only changes to Swift code or page specs run it.
 on:
   push:
     branches: [main]
     paths: ["Package.swift", "Package.resolved", "Sources/**", "Tests/**", "Scripts/linux/**", ".github/workflows/linux.yml"]
+  # No path filter: this job is a required check on main, a skipped one would block the PR.
   pull_request:
-    paths: ["Package.swift", "Package.resolved", "Sources/**", "Tests/**", "Scripts/linux/**", ".github/workflows/linux.yml"]
   workflow_dispatch:
 
 concurrency:

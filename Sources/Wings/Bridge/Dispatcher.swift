@@ -114,16 +114,19 @@ public struct Dispatcher: Sendable {
     public let streams: StreamTable
     public let allowedOrigins: Set<Origin>
     public let invokeKey: String
+    /// What this window's page may call.
+    public let capabilities: Capabilities
 
     public init(
         registry: CommandRegistry, events: EventHub = EventHub(), streams: StreamTable = StreamTable(),
-        allowedOrigins: Set<Origin>, invokeKey: String
+        allowedOrigins: Set<Origin>, invokeKey: String, capabilities: Capabilities = .all
     ) {
         self.registry = registry
         self.events = events
         self.streams = streams
         self.allowedOrigins = allowedOrigins
         self.invokeKey = invokeKey
+        self.capabilities = capabilities
     }
 
     /// A fresh random key (256 bit, hex) for one app instance.
@@ -144,7 +147,11 @@ public struct Dispatcher: Sendable {
         guard let key = request.invokeKey, constantTimeEquals(key, invokeKey) else {
             return CommandError(code: "invalid_invoke_key", message: "The invoke key is missing or wrong.")
         }
-        return nil
+        return switch request.kind {
+        case .invoke, .streamOpen: capabilities.refusal(command: request.command)
+        case .emit: capabilities.refusal(event: request.command)
+        case .streamNext, .streamCancel: nil // the stream table is this window's own
+        }
     }
 
     /// Runs the request and returns the JSON reply for the bridge script.

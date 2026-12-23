@@ -80,6 +80,7 @@ struct AssetTests {
         #expect(assets.file(for: "/missing.js") == nil)
         #expect(assets.file(for: "/../../etc/passwd") == nil)
         #expect(assets.file(for: "/sub/%2E%2E/%2E%2E/etc/hosts") == nil)
+        #expect(assets.file(for: URL(string: "wings://app/sub/%2E%2E/%2E%2E/%2E%2E/%2E%2E/%2E%2E/%2E%2E/%2E%2E/etc/hosts")!.path) == nil)
         #expect(assets.file(for: "/sub") == nil) // folder without index.html
     }
 
@@ -87,5 +88,6 @@ struct AssetTests {
         #expect(AssetResolver.mimeType(for: URL(fileURLWithPath: "/a/b.wasm")) == "application/wasm")
         #expect(AssetResolver.mimeType(for: URL(fileURLWithPath: "/a/b.MJS")) == "text/javascript")
         #expect(AssetResolver.mimeType(for: URL(fileURLWithPath: "/a/b.xyz")) == "application/octet-stream")
+        #expect(AssetResolver.mimeType(for: URL(fileURLWithPath: "/a/b.mp4")) == "video/mp4")
     }
 }

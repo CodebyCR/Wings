@@ -1,12 +1,11 @@
 name: CI
 
-# macOS minutes count ×10 on a private repo: docs-only changes don't run CI.
 on:
   push:
     branches: [main]
     paths-ignore: ["**.md", "docs/**", "Examples/ElementaryCounter/**"]
+  # No path filter: this job is a required check on main, a skipped one would block the PR.
   pull_request:
-    paths-ignore: ["**.md", "docs/**", "Examples/ElementaryCounter/**"]
   workflow_dispatch:
 
 concurrency:
