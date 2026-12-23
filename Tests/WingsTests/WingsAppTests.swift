@@ -98,6 +98,35 @@ struct WingsAppTests {
         #expect(app.windows.map(\.label) == ["main"])
     }
 
+    @Test func trayItemsRunAndKeepTheAppOnlyWhileTheIconIsThere() throws {
+        var ran = 0
+        app.tray = Tray(items: [.action("Run") { ran += 1 }, .separator, .emit("Hello", event: "hello")], keepsAppRunning: true)
+        #expect(platform.tray == nil) // waits for the launch
+        launch()
+        #expect(app.isTrayShown && !platform.quitsWithLastWindow)
+        for item in platform.tray?.items ?? [] { if case .action(let run) = item.kind { run() } }
+        #expect(ran == 1)
+        #expect(platform.windows[0].scripts == [#"window.wings?._emit("hello", null);"#])
+
+        app.mainWindow?.close()
+        #expect(platform.quits == 0)
+        app.openWindow("main", options: app.options)
+        app.tray?.keepsAppRunning = false
+        #expect(platform.quitsWithLastWindow && platform.quits == 0)
+        app.tray?.keepsAppRunning = true
+        app.mainWindow?.close()
+        app.tray = nil // nothing left to bring the app back
+        #expect(platform.quits == 1 && !app.isTrayShown)
+    }
+
+    @Test func withoutATrayOnThePlatformTheAppEndsWithItsWindows() {
+        platform.hasTray = false
+        app.tray = Tray(items: [], keepsAppRunning: true)
+        launch()
+        #expect(!app.isTrayShown && platform.quitsWithLastWindow)
+        #expect(platform.quits == 0)
+    }
+
     @Test func sendsMenuEventsToTheKeyOrFrontWindow() throws {
         app.menus = [AppMenu("Demo", [.emit("Hello", shortcut: "cmd+shift+h", event: "menu:hello")])]
         launch()
@@ -152,7 +181,17 @@ final class FakePlatform: Platform {
     var clipboard: String?
     func clipboardText() async -> String? { clipboard }
     func setClipboardText(_ text: String) { clipboard = text }
-    func quit() {}
+    var notifications: [AppNotification] = []
+    func showNotification(_ notification: AppNotification, appName: String) async throws -> Bool {
+        notifications.append(notification)
+        return true
+    }
+    var hasTray = true
+    var tray: Tray?
+    func setTray(_ tray: Tray?) -> Bool { self.tray = tray; return hasTray && tray != nil }
+    var quitsWithLastWindow = true
+    var quits = 0
+    func quit() { quits += 1 }
     var bundleName: String? { nil }
     func menuInfo() -> [PageTestRunner.MenuInfo] { [] }
     func performMenuItem(_ path: String) throws {}

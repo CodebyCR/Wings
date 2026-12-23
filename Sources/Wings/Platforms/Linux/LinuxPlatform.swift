@@ -82,6 +82,18 @@ final class LinuxPlatform: Platform {
         wings_gtk_clipboard_write(text)
     }
 
+    func showNotification(_ notification: AppNotification, appName: String) async throws -> Bool {
+        await DialogReply<Bool>.wait { data in
+            wings_gtk_notify(appName, notification.title, notification.body ?? "", { ok, data in
+                DialogReply<Bool>.finish(data, ok != 0)
+            }, data)
+        }
+    }
+
+    /// GTK 4 has no tray icons.
+    func setTray(_ tray: Tray?) -> Bool { false }
+    var quitsWithLastWindow = true
+
     func quit() {
         if let gApplication { g_application_quit(gApplication) }
     }

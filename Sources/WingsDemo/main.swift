@@ -163,8 +163,18 @@ MainActor.assumeIsolated {
     try? FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
     app.install(
         FileSystemPlugin(folders: [.init("app", at: frontend), .init("scratch", at: scratch, access: .readWrite)]),
-        DialogPlugin(), ClipboardPlugin()
+        DialogPlugin(), ClipboardPlugin(), NotificationPlugin()
     )
+
+    // Tray: the app stays when its window closes, and the icon brings it back.
+    app.tray = Tray(title: "🪽", tooltip: "Wings Demo", items: [
+        .action("Show Window") {
+            if let window = app.mainWindow { window.focus() } else { app.openWindow("main", options: app.options) }
+        },
+        .emit("Say Hello", event: "menu:hello"),
+        .separator,
+        .action("Quit") { app.quit() },
+    ], keepsAppRunning: true)
 
     // Menus: an item that sends an event to the key window's page, and one that runs Swift code.
     app.menus = [

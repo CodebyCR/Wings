@@ -17,6 +17,7 @@ final class WindowsPlatform: Platform {
     weak var frontWindow: WindowsWindow?
     private var bar: [AppMenu] = []
     /// Menu command id → action (ids start at 1; 0 means separator in the C API).
+    private var trayActions: [Int32: @MainActor () -> Void] = [:]
     private var commands: [Int32: @MainActor () -> Void] = [:]
 
     func run(onLaunch: @escaping @MainActor () -> Void) {
@@ -64,6 +65,37 @@ final class WindowsPlatform: Platform {
 
     func setClipboardText(_ text: String) {
         wings_win_clipboard_write(text)
+    }
+
+    func showNotification(_ notification: AppNotification, appName: String) async throws -> Bool {
+        wings_win_notify(notification.title, notification.body ?? "") != 0
+    }
+
+    var quitsWithLastWindow = true {
+        didSet { wings_win_set_quits_with_last_window(quitsWithLastWindow ? 1 : 0) }
+    }
+
+    func setTray(_ tray: Tray?) -> Bool {
+        trayActions = [:]
+        wings_win_tray_menu_reset()
+        guard let tray else {
+            wings_win_tray_remove()
+            return false
+        }
+        for item in tray.items {
+            guard case .action(let run) = item.kind else {
+                wings_win_tray_menu_add("", 0)
+                continue
+            }
+            let id = Int32(trayActions.count + 1)
+            trayActions[id] = run
+            wings_win_tray_menu_add(item.title, id)
+        }
+        wings_win_tray_set_handler(Unmanaged.passUnretained(self).toOpaque()) { context, command in
+            let platform = Unmanaged<WindowsPlatform>.fromOpaque(context!).takeUnretainedValue()
+            MainActor.assumeIsolated { platform.trayActions[command]?() }
+        }
+        return wings_win_tray_show(tray.icon?.nativePath, tray.tooltip ?? tray.title ?? "") != 0
     }
 
     func quit() {
