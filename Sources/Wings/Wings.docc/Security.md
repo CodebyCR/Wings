@@ -34,4 +34,5 @@ picked in a dialog. `..` and symbolic links that lead out of a folder are refuse
 
 - Check the arguments of your commands: a bug in the page can send anything.
 - Escape text before you put it into `innerHTML`. `Examples/MarkdownViewer` shows this for files from anywhere.
-- Turn off ``WindowOptions/developerTools`` in release builds if users shouldn't inspect the page.
+- Leave ``WindowOptions/developerTools`` off in release builds, as it is by default: with it, users can inspect the page and
+  call its commands.

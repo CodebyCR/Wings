@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0 a minor version (0.2) may change the API.
 
+## Unreleased
+
+- **Changed**: the Web Inspector is off by default in release builds. Pass `developerTools: true` in `WindowOptions` to keep it.
+
 ## 0.1.0 – 2026-12-23
 
 The first release.

@@ -69,7 +69,7 @@ Runs on **macOS** (15+), **Linux** (GTK 4 + WebKitGTK 6.0, e.g. Ubuntu 24.04+) a
 - [x] Binary commands over `wings://ipc` (raw bytes, no Base64)
 - [x] `wings://app/` scheme serving the frontend folder (path traversal blocked, `application/wasm` MIME type, byte ranges for audio/video)
 - [x] Several windows (options: minimum size, transparent/hidden title bar, transparent background), menus
-- [x] Web Inspector toggle, dev mode (Vite, hot reload), page tests in the real webview, CI
+- [x] Web Inspector (off in release builds by default), dev mode (Vite, hot reload), page tests in the real webview, CI
 - [x] `@WingsAPI` macro: one protocol → command types, host registration, typed Swift client
 - [x] Generated TypeScript types (`wings-typegen` → `wings.d.ts`, checked with `tsc`)
 - [x] CLI `wings`: `new` (JS or Swift template), `dev`, `types`, `build`, `bundle` (signed `.app`)

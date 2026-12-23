@@ -23,7 +23,9 @@ public struct WindowOptions: Sendable {
     public var width: Double
     public var height: Double
     public var resizable: Bool
-    /// Enables the Web Inspector (right click → Inspect Element).
+    /// Enables the Web Inspector (right click → Inspect Element; F12 on Windows). On by default in debug
+    /// builds only: with it, users can look into the page and call its commands. Pass `true` to keep it in
+    /// a release build.
     public var developerTools: Bool
     /// Sent as `Content-Security-Policy` with every `wings://app` response; nil sends none.
     /// Not applied in dev mode: the dev server sends its own headers.
@@ -44,7 +46,7 @@ public struct WindowOptions: Sendable {
 
     public init(
         title: String, width: Double = 900, height: Double = 600, resizable: Bool = true,
-        developerTools: Bool = true, contentSecurityPolicy: String? = ContentSecurityPolicy.default,
+        developerTools: Bool = DevServer.isDebugBuild, contentSecurityPolicy: String? = ContentSecurityPolicy.default,
         devServerURL: URL? = nil, minWidth: Double? = nil, minHeight: Double? = nil,
         titleBar: TitleBar = .standard, transparent: Bool = false,
         capabilities: Capabilities = .all
