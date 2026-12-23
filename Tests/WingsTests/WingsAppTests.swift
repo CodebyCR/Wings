@@ -30,6 +30,16 @@ struct WingsAppTests {
         #expect(app.mainWindow?.title == "Test")
     }
 
+    @Test func webInspectorIsOnByDefaultInDebugBuildsOnly() {
+        #if DEBUG
+        #expect(WindowOptions(title: "Test").developerTools)
+        #else
+        #expect(!WindowOptions(title: "Test").developerTools)
+        #endif
+        #expect(WindowOptions(title: "Test", developerTools: true).developerTools)
+        #expect(!WindowOptions(title: "Test", developerTools: false).developerTools)
+    }
+
     @Test func reusesLabelsAndNumbersUnlabelledWindows() throws {
         launch()
         let settings = try #require(app.openWindow("settings", options: WindowOptions(title: "Settings")))
