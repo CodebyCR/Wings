@@ -70,6 +70,18 @@ final class LinuxPlatform: Platform {
         g_app_info_launch_default_for_uri(url.absoluteString, nil, nil)
     }
 
+    func clipboardText() async -> String? {
+        await DialogReply<String?>.wait { data in
+            wings_gtk_clipboard_read({ text, data in
+                DialogReply<String?>.finish(data, text.map { String(cString: $0) })
+            }, data)
+        }
+    }
+
+    func setClipboardText(_ text: String) {
+        wings_gtk_clipboard_write(text)
+    }
+
     func quit() {
         if let gApplication { g_application_quit(gApplication) }
     }

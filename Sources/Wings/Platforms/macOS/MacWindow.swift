@@ -8,6 +8,7 @@
 
 #if os(macOS)
 import AppKit
+import UniformTypeIdentifiers
 import WebKit
 
 @MainActor
@@ -77,6 +78,42 @@ final class MacWindow: NSObject, PlatformWindow, NSWindowDelegate {
     func reload() { webView.reload() }
     func focus() { nsWindow.makeKeyAndOrderFront(nil) }
     func close() { nsWindow.close() }
+
+    func chooseFiles(_ dialog: FileDialog) async -> [URL] {
+        let types = dialog.filters.flatMap(\.extensions).compactMap { UTType(filenameExtension: $0) }
+        if case .saveFile(let name) = dialog.kind {
+            let panel = NSSavePanel()
+            // Sheets have no title bar.
+            panel.message = dialog.title
+            panel.allowedContentTypes = types
+            if let name { panel.nameFieldStringValue = name }
+            let response = await panel.beginSheetModal(for: nsWindow)
+            return response == .OK ? panel.url.map { [$0] } ?? [] : []
+        }
+        let panel = NSOpenPanel()
+        panel.message = dialog.title
+        panel.canChooseFiles = dialog.kind != .openFolder
+        panel.canChooseDirectories = dialog.kind == .openFolder
+        panel.canCreateDirectories = dialog.kind == .openFolder
+        panel.allowsMultipleSelection = dialog.kind == .openFiles
+        if dialog.kind != .openFolder { panel.allowedContentTypes = types }
+        let response = await panel.beginSheetModal(for: nsWindow)
+        return response == .OK ? panel.urls : []
+    }
+
+    func show(_ dialog: MessageDialog) async -> Bool {
+        let alert = NSAlert()
+        alert.messageText = dialog.title
+        alert.informativeText = dialog.message
+        alert.alertStyle = switch dialog.style {
+        case .info: .informational
+        case .warning: .warning
+        case .error: .critical
+        }
+        alert.addButton(withTitle: "OK")
+        if dialog.isQuestion { alert.addButton(withTitle: "Cancel") }
+        return await alert.beginSheetModal(for: nsWindow) == .alertFirstButtonReturn
+    }
 
     var testInfo: PageTestRunner.WindowInfo {
         PageTestRunner.WindowInfo(

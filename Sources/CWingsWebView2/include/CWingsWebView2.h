@@ -78,6 +78,19 @@ void wings_win_window_focus(WingsWinWindow *window);
 void wings_win_window_minimize(WingsWinWindow *window);
 void wings_win_window_close(WingsWinWindow *window);
 
+/// File dialog over `window`. `mode`: 0 open one file, 1 several, 2 a folder, 3 save. `filters`: one per
+/// line, "Name\text\text". `done` gets the paths, one per line, or NULL if cancelled. It is called exactly
+/// once, on another thread: dialogs run their own message loop there, so the app's keeps running.
+void wings_win_file_dialog(WingsWinWindow *window, int mode, const char *title, const char *name, const char *filters,
+                           void (*done)(const char *paths, void *data), void *data);
+/// Message over `window` with OK, and Cancel if `question`. `style`: 0 info, 1 warning, 2 error. `done` gets 1
+/// for OK; called exactly once, on another thread.
+void wings_win_message_dialog(WingsWinWindow *window, const char *title, const char *message, int style, int question,
+                              void (*done)(int ok, void *data), void *data);
+/// The clipboard's text or NULL; free with wings_win_free.
+char *wings_win_clipboard_read(void);
+void wings_win_clipboard_write(const char *text);
+
 const char *wings_win_request_method(WingsWinRequest *request);
 const char *wings_win_request_url(WingsWinRequest *request);
 /// "Name: value\n" lines.

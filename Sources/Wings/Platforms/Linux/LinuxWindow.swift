@@ -151,6 +151,22 @@ final class LinuxWindow: PlatformWindow {
         webkit_web_view_execute_editing_command(webView, command)
     }
 
+    func chooseFiles(_ dialog: FileDialog) async -> [URL] {
+        await DialogReply<[URL]>.wait { data in
+            wings_gtk_file_dialog(gtkWindow, dialog.nativeMode, dialog.title, dialog.suggestedName, dialog.nativeFilters, { paths, data in
+                DialogReply<[URL]>.finish(data, dialogURLs(paths))
+            }, data)
+        }
+    }
+
+    func show(_ dialog: MessageDialog) async -> Bool {
+        await DialogReply<Bool>.wait { data in
+            wings_gtk_message_dialog(gtkWindow, dialog.title, dialog.message, dialog.isQuestion ? 1 : 0, { ok, data in
+                DialogReply<Bool>.finish(data, ok != 0)
+            }, data)
+        }
+    }
+
     var testInfo: PageTestRunner.WindowInfo {
         PageTestRunner.WindowInfo(
             label: "", title: title, url: url?.absoluteString ?? "",

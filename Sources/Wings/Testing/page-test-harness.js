@@ -78,6 +78,8 @@ const host = Object.freeze({
   menus: () => wings.invoke("__wings_test_menus"),
   /** Performs a menu item like a click: "Menu/Item". */
   performMenu: (path) => wings.invoke("__wings_test_performMenu", { path }),
+  /** Dialogs never appear in specs. Answers the next ones: `{ paths: ["$notes/a.md"] }`, `{ ok: true }`, `{}` = cancelled. */
+  answerDialogs: (...answers) => wings.invoke("__wings_test_answerDialogs", { answers }),
 });
 
 /*__WINGS_SPEC__*/

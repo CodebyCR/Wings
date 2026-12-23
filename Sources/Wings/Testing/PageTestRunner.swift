@@ -35,10 +35,12 @@ public enum PageTestRunner {
     public static let focusWindowCommand = "__wings_test_focus"
     public static let menusCommand = "__wings_test_menus"
     public static let performMenuCommand = "__wings_test_performMenu"
+    /// Command behind `host.answerDialogs()`.
+    public static let answerDialogsCommand = "__wings_test_answerDialogs"
     /// All of them; a spec may call them from windows with limited `Capabilities` too.
     static let hostCommands: Set<String> = [
         openedExternallyCommand, openStreamsCommand, windowsCommand, evaluateInWindowCommand,
-        focusWindowCommand, menusCommand, performMenuCommand,
+        focusWindowCommand, menusCommand, performMenuCommand, answerDialogsCommand,
     ]
 
     public struct WindowInfo: Codable, Sendable, Equatable {
@@ -72,6 +74,17 @@ public enum PageTestRunner {
         public var label: String
         /// Body of an async function; return a string (e.g. JSON.stringify(…)).
         public var script: String
+    }
+
+    /// What a dialog answers in a spec process; nothing set means cancelled.
+    public struct DialogAnswer: Codable, Sendable {
+        /// Paths as pages write them (`$name/…` or absolute).
+        public var paths: [String]?
+        public var ok: Bool?
+    }
+
+    public struct DialogAnswers: Codable, Sendable {
+        public var answers: [DialogAnswer]
     }
 
     public struct WindowLabel: Codable, Sendable {

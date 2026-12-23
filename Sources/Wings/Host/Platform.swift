@@ -23,6 +23,9 @@ public protocol Platform: AnyObject {
     func installMenus(appName: String, menus: [AppMenu], emit: @escaping @MainActor (String) -> Void)
     /// Hands a URL to the system (default browser, mail app …).
     func openExternally(_ url: URL)
+    /// Text on the system clipboard; nil if there is none.
+    func clipboardText() async -> String?
+    func setClipboardText(_ text: String)
     func quit()
     /// The app's name from its bundle/manifest, if the platform has one.
     var bundleName: String? { get }
@@ -55,6 +58,10 @@ public protocol PlatformWindow: AnyObject {
     /// Brings the window to the front and gives it keyboard focus.
     func focus()
     func close()
+    /// Shows the system's file dialog over the window; empty if cancelled.
+    func chooseFiles(_ dialog: FileDialog) async -> [URL]
+    /// Shows a message over the window; false if cancelled.
+    func show(_ dialog: MessageDialog) async -> Bool
 
     /// Size, minimum size and title bar as the toolkit reports them (`host.windows()`); `label` is
     /// filled in by `WingsWindow`.

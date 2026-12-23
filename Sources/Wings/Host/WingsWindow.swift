@@ -18,7 +18,7 @@ public final class WingsWindow {
     /// Streams this window's page has open; closed when its page reloads, navigates or the window closes.
     let streams = StreamTable()
     let platformWindow: any PlatformWindow
-    private unowned let app: WingsApp
+    unowned let app: WingsApp
 
     /// Called each time this window's page finished loading.
     var onLoad: (@MainActor (WingsWindow) -> Void)?

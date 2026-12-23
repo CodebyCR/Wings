@@ -102,7 +102,8 @@ JSON/Base64 (docs/BENCHMARKS.md).
 **Stand 2026-12-15: M4 erledigt (macOS, Linux, Windows).**
 
 ### M5 – Plugins & Release
-- Plugins: Dialoge, Dateisystem (auf erlaubte Ordner begrenzt), Zwischenablage, Benachrichtigungen, Tray
+- Plugins: Dialoge, Dateisystem (auf erlaubte Ordner begrenzt), Zwischenablage → **erledigt (#19, Teil 1)**;
+  offen: Benachrichtigungen, Tray
 - Updater
 - Doku-Seite und Beispiel-App (z. B. Markdown-Viewer)
 - Release 0.1

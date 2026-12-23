@@ -44,6 +44,7 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | `WingsClient/` | Nur die Wasm-Tests des Clients (eigenes Paket, nutzt das Haupt-Paket per Pfad) | `Scripts/test-wings-client.sh` |
 | `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `NavigationPolicy` + `ContentSecurityPolicy`, `DevServer` (Dev-Modus), `EventHub` (Events JS → Swift), `StreamTable` (Streams), `BinaryIPC` (`wings://ipc`: Bridge-Nachrichten per fetch + Binär-Commands), `IPCEndpoint` (Annahme aller Aufrufe, Event-Reihenfolge), `BridgeMessage` (Wire-Format, `BridgeTransport`), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
 | `Sources/Wings/Host` | `Platform`/`PlatformWindow`/`PlatformWindowDelegate`/`WebViewSetup` (Naht zum Toolkit), `WingsApp` (App, Fenster-Verwaltung, Test-Hooks), `WingsWindow` (je Fenster Bridge, Scheme, Streams), `AppScheme` (beantwortet alle `wings://`-Requests), `WindowOptions`, `AssetResolver`, `StandardOutput` | **plattformunabhängig**, baut und testet unter Linux |
+| `Sources/Wings/Plugins` | `WingsPlugin` (`app.install(…)`), `FileSystemPlugin` + `FileScope`, `DialogPlugin` (auch `WingsWindow.chooseFiles/show`), `ClipboardPlugin`; Commands heißen `<plugin>.<aktion>` | plattformunabhängig; das Native steckt in `Platform`/`PlatformWindow` |
 | `Sources/Wings/Platforms` | `macOS/` (`MacPlatform`: NSApplication, Menüleiste, Test-Hooks; `MacWindow`: NSWindow + WKWebView + Script-/Scheme-/Navigation-Handler; `MenuBar`), `Linux/` (`LinuxPlatform`: GtkApplication, GMenu-Menüleiste mit Accelerators, Scheme auf WebKits Default-Kontext; `LinuxWindow`: GtkApplicationWindow + WebKitWebView, Scheme-Requests per Web-View geroutet, `decide-policy`, JS über `call_async_javascript_function`), `Windows/` (`WindowsPlatform`: Win32-Loop über die C-API, `StandardMenus` als Win32-Menüs; `WindowsWindow`: WebView2 über `CWingsWebView2`, Scheme-Requests, Navigation, `evaluate` per `postMessage` mit Token), `UnsupportedPlatform` (sonstige Plattformen) | je Plattform nur Bytes und Ereignisse durchreichen |
 | `Sources/CWingsWebView2` | Windows: C++ über Win32 + WebView2 (COM, WRL) hinter einer C-API (`CWingsWebView2.h`); SDK-Header eingecheckt in `vendor/` (BSD-3, Version in `vendor/README.md`), `WebView2Loader.dll` wird zur Laufzeit neben der exe geladen (legt die CLI dorthin) | nur unter `_WIN32` kompiliert |
 | `Sources/CWebKitGTK`, `Sources/CWingsGTK` | Linux: System-Bibliothek `webkitgtk-6.0` (pkg-config) und C-Glue (Dispatch-Hauptqueue in der GLib-Schleife, `g_signal_connect`); nur Linux | im Manifest nur unter `#if os(Linux)` deklariert, sonst warnt jeder Build wegen der fehlenden `.pc`-Datei |
@@ -131,6 +132,13 @@ Rechte pro Fenster: `WindowOptions.capabilities` (`Capabilities(commands:events:
 `Dispatcher` und in `BinaryIPC.respond` nach Herkunft und Key, vor der Suche: `forbidden_command`/`forbidden_event`. Per Link
 geöffnete Fenster erben sie. Der Invoke-Key bleibt für alle Fenster gleich: das Fenster ergibt sich aus der Web-View, nicht
 aus dem Key. Seiten teilen sich weiter eine Herkunft (Storage, `BroadcastChannel`). `host.*`-Test-Commands sind immer erlaubt.
+
+Plugins (#19): erst `app.install` registriert Commands. Jeder Pfad einer Seite geht durch `FileScope.resolve` (`$name/…` oder
+absolut; `..` abgelehnt, Symlinks per `realpath` aufgelöst, dann Vergleich nach Pfad-Komponenten) – danach nur noch die geprüfte
+URL verwenden. Dialog-Auswahl → `FileScope.grant` (lesen/schreiben, bis App-Ende, für alle Fenster). Fehlertexte nennen den Pfad der
+Seite, nie den echten. Native Dialoge: macOS als Sheet, GTK `GtkFileDialog`/`GtkAlertDialog` (ab GTK 4.10), Windows `IFileDialog`/
+`MessageBoxW` auf eigenem Thread (eigene Nachrichtenschleife, sonst stünde Swifts Main Queue). In Seiten-Specs erscheint kein
+Dialog: `host.answerDialogs(…)`.
 
 ## Entscheidungen (mit Grund)
 

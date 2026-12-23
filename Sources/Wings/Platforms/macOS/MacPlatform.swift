@@ -38,6 +38,15 @@ final class MacPlatform: Platform {
         NSWorkspace.shared.open(url)
     }
 
+    func clipboardText() async -> String? {
+        NSPasteboard.general.string(forType: .string)
+    }
+
+    func setClipboardText(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
     func quit() {
         NSApp.terminate(nil)
     }

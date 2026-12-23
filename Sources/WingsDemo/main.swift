@@ -158,6 +158,14 @@ MainActor.assumeIsolated {
         return true
     }
 
+    // Plugins: files in two folders ($app read-only, $scratch), system dialogs, the clipboard.
+    let scratch = FileManager.default.temporaryDirectory.appending(path: "WingsDemo-\(ProcessInfo.processInfo.processIdentifier)")
+    try? FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+    app.install(
+        FileSystemPlugin(folders: [.init("app", at: frontend), .init("scratch", at: scratch, access: .readWrite)]),
+        DialogPlugin(), ClipboardPlugin()
+    )
+
     // Menus: an item that sends an event to the key window's page, and one that runs Swift code.
     app.menus = [
         AppMenu("Demo", [

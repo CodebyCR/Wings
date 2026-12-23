@@ -90,6 +90,33 @@ app.commands.register("closeMe") { @MainActor in app.callingWindow?.close() }   
 The menu bar always has the app menu, Edit (so ⌘C/⌘V work in the web view) and Window. Links with
 `target="_blank"` to the app's own pages open a new Wings window.
 
+### Plugins: files, dialogs, clipboard
+
+Pages get these only if the app installs them, and `Capabilities` apply to them like to any other command:
+
+```swift
+app.install(
+    FileSystemPlugin(folders: [.init("notes", at: notesFolder, access: .readWrite)]),
+    DialogPlugin(), ClipboardPlugin()
+)
+```
+
+```js
+await wings.invoke("fs.writeText", { path: "$notes/todo.md", contents: "…" });
+const [path] = await wings.invoke("dialog.open", { filters: [{ name: "Text", extensions: ["md", "txt"] }] });
+const text = await wings.invoke("fs.readText", { path });      // picked by the user, so it is open now
+const bytes = await wings.invokeBinary("fs.read", undefined, { path });
+```
+
+| Plugin | Commands |
+|---|---|
+| `FileSystemPlugin` | `fs.readText`, `fs.writeText`, `fs.list`, `fs.exists`, `fs.makeDirectory`, `fs.remove`, `fs.rename`; binary: `fs.read`, `fs.write` |
+| `DialogPlugin` | `dialog.open` (`multiple`, `folder`, `filters`), `dialog.save`, `dialog.message`, `dialog.confirm` |
+| `ClipboardPlugin` | `clipboard.readText`, `clipboard.writeText` |
+
+Pages reach only the folders you name and what the user picked in a dialog; `..` and symlinks that lead out are refused
+(`forbidden_path`). Swift can use the same dialogs: `await window.chooseFiles(FileDialog(.openFile))`, `await window.show(MessageDialog(title: "Saved"))`.
+
 ## Status
 
 Runs on **macOS** (15+), **Linux** (GTK 4 + WebKitGTK 6.0, e.g. Ubuntu 24.04+) and **Windows**
@@ -116,7 +143,8 @@ Runs on **macOS** (15+), **Linux** (GTK 4 + WebKitGTK 6.0, e.g. Ubuntu 24.04+) a
 - [x] Windows host (Win32 + WebView2): windows, menus, page specs green on the CI runner and on Windows 11
 - [x] CLI on Windows (`wings bundle` makes a folder there)
 - [ ] Linux packaging (`wings bundle`), Windows installer
-- [ ] Plugins (dialogs, file system, tray), notarization
+- [x] Plugins: file system (limited to folders), dialogs, clipboard
+- [ ] Plugins: notifications, tray; notarization
 
 ## Layout
 

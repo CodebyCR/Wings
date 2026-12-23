@@ -146,6 +146,24 @@ final class WindowsWindow: PlatformWindow {
         if let handle { wings_win_window_minimize(handle) }
     }
 
+    func chooseFiles(_ dialog: FileDialog) async -> [URL] {
+        guard let handle else { return [] }
+        return await DialogReply<[URL]>.wait { data in
+            wings_win_file_dialog(handle, dialog.nativeMode, dialog.title, dialog.suggestedName, dialog.nativeFilters, { paths, data in
+                DialogReply<[URL]>.finish(data, dialogURLs(paths))
+            }, data)
+        }
+    }
+
+    func show(_ dialog: MessageDialog) async -> Bool {
+        guard let handle else { return false }
+        return await DialogReply<Bool>.wait { data in
+            wings_win_message_dialog(handle, dialog.title, dialog.message, dialog.nativeStyle, dialog.isQuestion ? 1 : 0, { ok, data in
+                DialogReply<Bool>.finish(data, ok != 0)
+            }, data)
+        }
+    }
+
     var testInfo: PageTestRunner.WindowInfo {
         var width: Int32 = 0, height: Int32 = 0
         if let handle { wings_win_window_client_size(handle, &width, &height) }

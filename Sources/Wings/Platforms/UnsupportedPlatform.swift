@@ -21,6 +21,8 @@ final class UnsupportedPlatform: Platform {
 
     func installMenus(appName: String, menus: [AppMenu], emit: @escaping @MainActor (String) -> Void) {}
     func openExternally(_ url: URL) {}
+    func clipboardText() async -> String? { nil }
+    func setClipboardText(_ text: String) {}
     func quit() { exit(0) }
     var bundleName: String? { nil }
     func menuInfo() -> [PageTestRunner.MenuInfo] { [] }

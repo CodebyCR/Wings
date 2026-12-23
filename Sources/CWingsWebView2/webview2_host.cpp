@@ -17,12 +17,14 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <shlwapi.h>
+#include <shobjidl.h>
 #include <wrl.h>
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "vendor/WebView2.h"
@@ -614,6 +616,145 @@ void wings_win_window_focus(WingsWinWindow *window) {
 void wings_win_window_minimize(WingsWinWindow *window) { ShowWindow(window->hwnd, SW_MINIMIZE); }
 
 void wings_win_window_close(WingsWinWindow *window) { PostMessageW(window->hwnd, WM_CLOSE, 0, 0); }
+
+namespace {
+
+std::vector<std::string> split(const std::string &text, char separator) {
+    std::vector<std::string> parts;
+    size_t start = 0;
+    for (;;) {
+        size_t end = text.find(separator, start);
+        parts.push_back(text.substr(start, end == std::string::npos ? end : end - start));
+        if (end == std::string::npos) return parts;
+        start = end + 1;
+    }
+}
+
+void append_path(std::string &paths, IShellItem *item) {
+    LPWSTR path = nullptr;
+    if (FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) return;
+    if (!paths.empty()) paths += '\n';
+    paths += take(path);
+}
+
+/// Runs the dialog and returns the chosen paths, one per line; empty if cancelled.
+std::string run_file_dialog(HWND owner, int mode, const std::wstring &title, const std::wstring &name, const std::string &filters) {
+    ComPtr<IFileDialog> dialog;
+    HRESULT result = CoCreateInstance(mode == 3 ? CLSID_FileSaveDialog : CLSID_FileOpenDialog, nullptr,
+                                      CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog));
+    if (FAILED(result)) {
+        report("CoCreateInstance(IFileDialog)", result);
+        return std::string();
+    }
+    FILEOPENDIALOGOPTIONS options = 0;
+    dialog->GetOptions(&options);
+    options |= FOS_FORCEFILESYSTEM;
+    if (mode == 1) options |= FOS_ALLOWMULTISELECT;
+    if (mode == 2) options |= FOS_PICKFOLDERS;
+    dialog->SetOptions(options);
+    if (!title.empty()) dialog->SetTitle(title.c_str());
+    if (!name.empty()) dialog->SetFileName(name.c_str());
+
+    std::vector<std::wstring> texts; // name, pattern, name, pattern …
+    std::wstring extension;
+    if (mode != 2 && !filters.empty()) {
+        for (const std::string &line : split(filters, '\n')) {
+            std::vector<std::string> fields = split(line, '\t');
+            std::wstring pattern;
+            for (size_t i = 1; i < fields.size(); i++) pattern += (i > 1 ? L";*." : L"*.") + widen(fields[i].c_str());
+            if (pattern.empty()) continue;
+            if (extension.empty()) extension = widen(fields[1].c_str());
+            texts.push_back(widen(fields[0].c_str()));
+            texts.push_back(pattern);
+        }
+    }
+    std::vector<COMDLG_FILTERSPEC> specs;
+    for (size_t i = 0; i < texts.size(); i += 2) specs.push_back(COMDLG_FILTERSPEC{texts[i].c_str(), texts[i + 1].c_str()});
+    if (!specs.empty()) dialog->SetFileTypes(static_cast<UINT>(specs.size()), specs.data());
+    if (mode == 3 && !extension.empty()) dialog->SetDefaultExtension(extension.c_str());
+
+    std::string paths;
+    if (FAILED(dialog->Show(owner))) return paths; // also when cancelled
+    if (mode == 1) {
+        ComPtr<IFileOpenDialog> open;
+        ComPtr<IShellItemArray> items;
+        DWORD count = 0;
+        if (FAILED(dialog.As(&open)) || FAILED(open->GetResults(&items)) || FAILED(items->GetCount(&count))) return paths;
+        for (DWORD i = 0; i < count; i++) {
+            ComPtr<IShellItem> item;
+            if (SUCCEEDED(items->GetItemAt(i, &item))) append_path(paths, item.Get());
+        }
+    } else {
+        ComPtr<IShellItem> item;
+        if (SUCCEEDED(dialog->GetResult(&item))) append_path(paths, item.Get());
+    }
+    return paths;
+}
+
+} // namespace
+
+void wings_win_file_dialog(WingsWinWindow *window, int mode, const char *title, const char *name, const char *filters,
+                           void (*done)(const char *, void *), void *data) {
+    HWND owner = window->hwnd;
+    std::thread([owner, mode, title = widen(title), name = widen(name), filters = std::string(filters ? filters : ""), done, data] {
+        HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+        std::string paths = run_file_dialog(owner, mode, title, name, filters);
+        if (SUCCEEDED(com)) CoUninitialize();
+        done(paths.empty() ? nullptr : paths.c_str(), data);
+    }).detach();
+}
+
+void wings_win_message_dialog(WingsWinWindow *window, const char *title, const char *message, int style, int question,
+                              void (*done)(int, void *), void *data) {
+    HWND owner = window->hwnd;
+    UINT flags = (question ? MB_OKCANCEL : MB_OK) | (style == 2 ? MB_ICONERROR : style == 1 ? MB_ICONWARNING : MB_ICONINFORMATION);
+    std::thread([owner, title = widen(title), message = widen(message), flags, done, data] {
+        done(MessageBoxW(owner, message.c_str(), title.c_str(), flags) == IDOK ? 1 : 0, data);
+    }).detach();
+}
+
+namespace {
+
+/// Another program may hold the clipboard for a moment.
+bool open_clipboard() {
+    for (int attempt = 0; attempt < 10; attempt++) {
+        if (OpenClipboard(nullptr)) return true;
+        Sleep(10);
+    }
+    return false;
+}
+
+} // namespace
+
+char *wings_win_clipboard_read(void) {
+    if (!open_clipboard()) return nullptr;
+    char *text = nullptr;
+    if (HANDLE handle = GetClipboardData(CF_UNICODETEXT)) {
+        if (const wchar_t *wide = static_cast<const wchar_t *>(GlobalLock(handle))) {
+            text = duplicate(narrow(wide));
+            GlobalUnlock(handle);
+        }
+    }
+    CloseClipboard();
+    return text;
+}
+
+void wings_win_clipboard_write(const char *text) {
+    std::wstring wide = widen(text);
+    size_t bytes = (wide.size() + 1) * sizeof(wchar_t);
+    HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (!memory) return;
+    std::memcpy(GlobalLock(memory), wide.c_str(), bytes);
+    GlobalUnlock(memory);
+    // The clipboard owns the memory only if SetClipboardData succeeds.
+    bool stored = false;
+    if (open_clipboard()) {
+        EmptyClipboard();
+        stored = SetClipboardData(CF_UNICODETEXT, memory) != nullptr;
+        CloseClipboard();
+    }
+    if (!stored) GlobalFree(memory);
+}
 
 const char *wings_win_request_method(WingsWinRequest *request) { return request->method.c_str(); }
 const char *wings_win_request_url(WingsWinRequest *request) { return request->url.c_str(); }

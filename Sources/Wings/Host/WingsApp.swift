@@ -40,6 +40,11 @@ public final class WingsApp {
         FileHandle.standardError.write(Data("Wings: \(message)\n".utf8))
     }
 
+    /// Files the pages may use; filled by `FileSystemPlugin` and `DialogPlugin`.
+    let fileScope = FileScope()
+    /// In a page-spec process: what the next dialogs answer instead of appearing (`host.answerDialogs`).
+    private var testAnswers: [PageTestRunner.DialogAnswer]?
+
     /// The windowing toolkit (AppKit on macOS).
     let platform: any Platform
 
@@ -302,9 +307,22 @@ public final class WingsApp {
         }
     }
 
+    /// The answer to a dialog in a page-spec process (cancelled if the spec gave none); nil in a normal run.
+    func nextTestAnswer() -> PageTestRunner.DialogAnswer? {
+        guard let answers = testAnswers else { return nil }
+        guard let next = answers.first else { return PageTestRunner.DialogAnswer() }
+        testAnswers = Array(answers.dropFirst())
+        return next
+    }
+
     /// Commands behind `host.*` in page specs (only registered in a spec process).
     private func registerTestCommands(opened: OpenedURLs) {
         testCommands = PageTestRunner.hostCommands
+        testAnswers = []
+        commands.register(PageTestRunner.answerDialogsCommand) { @MainActor [weak self] (arguments: PageTestRunner.DialogAnswers) -> Bool in
+            self?.testAnswers = arguments.answers
+            return true
+        }
         commands.register(PageTestRunner.openedExternallyCommand) { opened.all }
         commands.register(PageTestRunner.openStreamsCommand) { [weak self] (arguments: PageTestRunner.WindowLabel) async -> Int in
             guard let streams = await MainActor.run(body: { self?.window(arguments.label)?.streams }) else { return 0 }
