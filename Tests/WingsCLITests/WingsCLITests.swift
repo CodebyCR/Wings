@@ -2,7 +2,8 @@ import Foundation
 import Testing
 @testable import WingsCLI
 
-@Suite("wings CLI")
+/// Serialized: one test starts a program, which on Windows can inherit files the others are writing.
+@Suite("wings CLI", .serialized)
 struct WingsCLITests {
     let folder: URL
 
