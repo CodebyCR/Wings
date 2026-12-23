@@ -5,6 +5,7 @@
 //   wings types      regenerate wings.d.ts from the shared module
 //   wings build      release build
 //   wings bundle     signed .app in dist/ (Windows: a folder)
+//   wings update-key, wings release   signed updates (WingsUpdater)
 
 import CWingsSupport
 import Foundation
@@ -22,6 +23,10 @@ let usage = """
       bundle [--sign <identity>] [--output <folder>]
                     signed macOS app in dist/ (ad hoc unless an identity is given);
                     on Windows a folder dist/<Name>/ with the .exe, WebView2Loader.dll and resources
+      update-key [--key <file>]
+                    create the key that signs your updates (default: ~/.config/wings/update-key)
+      release [--sign <identity>] [--notes <file>] [--key <file>]
+                    bundle, zip and signed update.json in dist/release/, for WingsUpdater (macOS)
 
     """
 
@@ -67,6 +72,20 @@ do {
         let identity = option("--sign", in: &arguments)
         let output = option("--output", in: &arguments).map { URL(fileURLWithPath: $0, relativeTo: here).standardizedFileURL }
         try AppBundler.bundle(root: here, config: try ProjectConfig.load(from: here), signIdentity: identity, output: output)
+    case "update-key":
+        let file = option("--key", in: &arguments).map { URL(fileURLWithPath: $0, relativeTo: here).standardizedFileURL } ?? Release.defaultKeyFile
+        let publicKey = try Release.makeKey(at: file)
+        print("""
+            private key: \(file.path)
+              Keep it secret and back it up: without it you can't update the apps you shipped.
+            public key, for your app:
+              Updater(feed: …, publicKey: "\(publicKey)")
+            """)
+    case "release":
+        let identity = option("--sign", in: &arguments)
+        let notes = try option("--notes", in: &arguments).map { try String(contentsOf: URL(fileURLWithPath: $0, relativeTo: here), encoding: .utf8) }
+        let key = option("--key", in: &arguments).map { URL(fileURLWithPath: $0, relativeTo: here).standardizedFileURL }
+        try Release.release(root: here, config: try ProjectConfig.load(from: here), signIdentity: identity, notes: notes, keyFile: key)
     case "help", "--help", "-h":
         print(usage)
     default:

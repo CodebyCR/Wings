@@ -11,10 +11,15 @@ let linuxTargets: [Target] = [
     .systemLibrary(name: "CWebKitGTK", pkgConfig: "webkitgtk-6.0", providers: [.apt(["libwebkitgtk-6.0-dev"])]),
     .target(name: "CWingsGTK", dependencies: webKitGTK),
 ]
+// Ed25519 for the updater; macOS has CryptoKit.
+let linuxPackages: [Package.Dependency] = [.package(url: "https://github.com/apple/swift-crypto", "3.0.0"..<"5.0.0")]
+let crypto: [Target.Dependency] = [.product(name: "Crypto", package: "swift-crypto")]
 #else
 let webKitGTK: [Target.Dependency] = []
 let linuxHost: [Target.Dependency] = []
 let linuxTargets: [Target] = []
+let linuxPackages: [Package.Dependency] = []
+let crypto: [Target.Dependency] = []
 #endif
 
 let package = Package(
@@ -28,6 +33,8 @@ let package = Package(
         .library(name: "WingsAPI", targets: ["WingsAPI"]),
         // Swift frontends (WebAssembly): typed calls into the host. Empty on other platforms.
         .library(name: "WingsClient", targets: ["WingsClient"]),
+        // Signed updates for apps outside of an app store.
+        .library(name: "WingsUpdater", targets: ["WingsUpdater"]),
         .executable(name: "WingsDemo", targets: ["WingsDemo"]),
         // wings.d.ts from a shared module's sources (@WingsAPI protocols, WingsEvent types).
         .executable(name: "wings-typegen", targets: ["wings-typegen"]),
@@ -40,7 +47,7 @@ let package = Package(
         .package(url: "https://github.com/swiftlang/swift-syntax", "600.0.0"..<"605.0.0"),
         // Only for WingsClient, and only when building for WebAssembly (see the target).
         .package(url: "https://github.com/swiftwasm/JavaScriptKit", from: "0.65.0"),
-    ],
+    ] + linuxPackages,
     targets: [
         .target(name: "WingsShared"),
         .macro(
@@ -74,7 +81,7 @@ let package = Package(
         .executableTarget(name: "wings-typegen", dependencies: ["WingsTypeGen"]),
         .target(
             name: "WingsCLI",
-            dependencies: ["WingsTypeGen"],
+            dependencies: ["WingsTypeGen", "WingsUpdateFormat"],
             // Copies of JavaScript/wings-mocks.* for new projects (WingsCLITests checks they match).
             resources: [.copy("Resources/wings-mocks.js"), .copy("Resources/wings-mocks.d.ts")]
         ),
@@ -107,6 +114,9 @@ let package = Package(
             ] + linuxHost,
             resources: [.copy("Bridge/wings-bridge.js"), .copy("Testing/page-test-harness.js")]
         ),
+        // update.json, shared by the CLI (writes) and the updater (reads).
+        .target(name: "WingsUpdateFormat", dependencies: crypto),
+        .target(name: "WingsUpdater", dependencies: ["Wings", "WingsUpdateFormat"]),
         .executableTarget(
             name: "WingsDemo",
             dependencies: ["Wings"] + webKitGTK,
@@ -115,6 +125,7 @@ let package = Package(
         .testTarget(name: "WingsTests", dependencies: ["Wings", "WingsAPI"]),
         .testTarget(name: "WingsTypeGenTests", dependencies: ["WingsTypeGen"]),
         .testTarget(name: "WingsCLITests", dependencies: ["WingsCLI"]),
+        .testTarget(name: "WingsUpdaterTests", dependencies: ["WingsUpdater", "WingsUpdateFormat", "WingsCLI"]),
         .testTarget(
             name: "WingsAPIMacrosTests",
             dependencies: [

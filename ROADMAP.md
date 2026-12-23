@@ -104,6 +104,7 @@ JSON/Base64 (docs/BENCHMARKS.md).
 ### M5 – Plugins & Release
 - Plugins: Dialoge, Dateisystem (auf erlaubte Ordner begrenzt), Zwischenablage, Benachrichtigungen, Tray
   (macOS/Windows) → **erledigt (#19)**; Tray unter Linux bewusst nicht (GTK 4 hat keins)
-- Updater
+- Updater → **erledigt für macOS (#20)**: eigener signierter Feed statt Sparkle (keine Abhängigkeit, später auch für Windows);
+  offen: Windows
 - Doku-Seite und Beispiel-App (z. B. Markdown-Viewer)
 - Release 0.1

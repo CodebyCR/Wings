@@ -40,6 +40,8 @@ PR mit `Closes #<nr>` → nach dem Merge Karte auf `done` (oder `sync_issue_stat
 | `Sources/WingsCLI` + `Sources/WingsCommandLine` | CLI `wings` (`new`, `dev`, `types`, `build`); Vorlagen in `Templates.swift`, `wings.json` je Projekt | Target heißt nicht `wings` (Kollision mit `Sources/Wings`) |
 | `Sources/WingsTypeGen` + `Sources/wings-typegen` | TypeScript-Typen (`wings.d.ts`) aus den Quellen eines Shared-Moduls (SwiftSyntax) | Fixture in `Tests/TypeScriptFixtures`, Typtests in `Tools/typecheck` |
 | `Sources/WingsAPI` + `Sources/WingsAPIMacros` | `@WingsAPI`-Makro (swift-syntax) für API-Protokolle in Shared-Modulen | einzige externe Abhängigkeit von Wings |
+| `Sources/WingsUpdater` | Produkt `WingsUpdater`: `Updater` (Plugin `update.*`), `MacInstaller` | nur macOS installiert, Linux prüft nur |
+| `Sources/WingsUpdateFormat` | `update.json` (Ed25519-Signatur über Version, App-Kennung, Prüfsummen), `AppVersion`; genutzt von CLI und Updater | CryptoKit; unter Linux `swift-crypto`, nur dort im Manifest |
 | `Sources/WingsClient` | Produkt `WingsClient` fürs Wasm-Frontend: `Wings.invoke/emit/listen/events`, `JSValueEncoder` | `#if os(WASI)`, JavaScriptKit nur für WASI; auf macOS leer |
 | `WingsClient/` | Nur die Wasm-Tests des Clients (eigenes Paket, nutzt das Haupt-Paket per Pfad) | `Scripts/test-wings-client.sh` |
 | `Sources/Wings/Bridge` | `CommandRegistry`, `Dispatcher` + `InvokeRequest` (Sicherheitsprüfung), `NavigationPolicy` + `ContentSecurityPolicy`, `DevServer` (Dev-Modus), `EventHub` (Events JS → Swift), `StreamTable` (Streams), `BinaryIPC` (`wings://ipc`: Bridge-Nachrichten per fetch + Binär-Commands), `IPCEndpoint` (Annahme aller Aufrufe, Event-Reihenfolge), `BridgeMessage` (Wire-Format, `BridgeTransport`), `wings-bridge.js` | **plattformunabhängig**: kein AppKit/WebKit |
@@ -143,6 +145,12 @@ Benachrichtigungen: macOS UserNotifications (nur in einer `.app`, sonst `notific
 (`org.freedesktop.Notifications`), Windows `Shell_NotifyIcon` (über das Tray-Symbol oder ein vorübergehendes).
 Tray: `app.tray` (`Tray`), macOS `NSStatusItem`, Windows `Shell_NotifyIcon` mit verstecktem Fenster, Linux keins (GTK 4 hat
 keins). `keepsAppRunning` wirkt nur, solange das Symbol wirklich da ist – sonst liefe die App unsichtbar weiter.
+
+Updates (#20): `wings update-key` (Schlüssel in `~/.config/wings/update-key`, 0600, wird nie überschrieben; CI: `WINGS_UPDATE_KEY`),
+`wings release` → `dist/release/` (Zip + `update.json`). Ablauf im `Updater`: Signatur → App-Kennung → neuer als jetzt → Größe und
+SHA-256 → entpacken (`ditto`) → Kennung, Version, Codesignatur und Team des Pakets → `replaceItemAt` → Hilfsprozess öffnet die App,
+sobald die alte beendet ist. Geladen und geprüft wird vorher, getauscht erst bei `update.install`: Eine laufende App soll nicht mit
+Dateien der neuen Version arbeiten.
 
 ## Entscheidungen (mit Grund)
 
@@ -327,6 +335,9 @@ Größen (ohne Debug-Infos): reine Standardbibliothek 5,7 MB, `FoundationEssenti
 - Linux lokal: `Scripts/linux/run.sh <befehl>` (Apple `container`, Image aus `Scripts/linux/Dockerfile`:
   Swift 6.4.3 + WebKitGTK 6.0 + Xvfb; `.build-linux` über `/src/.build` gemountet). Seiten-Tests:
   `Scripts/linux/run.sh Scripts/linux/page-tests.sh [spec…]`. Laufende Container nur gezielt per ID stoppen.
+  Hängt jeder Start bei „Starting container“ (auch `alpine`): Ein früherer Container steckt in `open()` auf einem Mount
+  vom externen Volume (`sample <pid von container-runtime-linux>` zeigt es) und blockiert den Dienst. Diesen einen Helfer
+  beenden und eine Kopie des Repos auf der internen Platte mounten.
 - **Linux-Host:** Swifts Main-Actor läuft über die Dispatch-Hauptqueue; GTK hat seine eigene GLib-Schleife →
   `wings_gtk_attach_main_queue` hängt das eventfd der Queue als GLib-Quelle ein (sonst laufen `@MainActor`-Tasks nie).
   Transport `.fetch` (WebKitGTKs Message-Handler nennt keinen Frame/keine Herkunft, Karte 81); `decide-policy`

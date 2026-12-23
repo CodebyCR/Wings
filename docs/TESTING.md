@@ -21,6 +21,9 @@ Plattformunabhängiger Kern ohne Fenster:
 - Plugins (`PluginTests`): Pfade auf echten Dateien (`FileScope`: `..`, Symlinks, Nachbarordner), Commands und Dialoge auf der
   Fake-Plattform. Die nativen Dialoge selbst prüft kein Test: nach Änderungen von Hand öffnen. Gleiches gilt für
   Benachrichtigungen und das Tray-Menü.
+- Updater (`WingsUpdaterTests`): Signatur, Versionen, Feed aus einem Ordner; auf macOS Packen und Ersetzen echter, winziger
+  App-Bundles. Neustart und Download über HTTP prüft kein Test: nach Änderungen zwei Versionen mit `wings release` bauen, den
+  Ordner mit `python3 -m http.server` ausliefern und die ältere App starten (`http://localhost` ist als Feed erlaubt).
 - Aufrufer (`CommandContextTests`): welches Fenster ruft, auf allen vier Wegen.
 - Streams über ein Neuladen hinweg (`StreamPageTests`).
 - Bridge über fetch (`BridgeOverFetchTests`): Command-Aufruf, Key/Herkunft/Format, Routing, Events in
