@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0 a minor version (0.2) may change the API.
 
-## 0.1.0 – unreleased
+## 0.1.0 – 2026-12-23
 
 The first release.
 
@@ -17,3 +17,4 @@ The first release.
 - **Testing**: page specs in the real web view, `wings-mocks.js` without the app.
 
 Known gaps: no Linux package or Windows installer, no notarization, no updates on Windows, no tray on Linux.
+Notifications on Windows 11 usually disappear without staying in the notification center.
