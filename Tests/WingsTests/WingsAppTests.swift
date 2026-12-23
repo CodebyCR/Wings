@@ -149,6 +149,9 @@ final class FakePlatform: Platform {
         installed = (appName, menus, emit)
     }
     func openExternally(_ url: URL) {}
+    var clipboard: String?
+    func clipboardText() async -> String? { clipboard }
+    func setClipboardText(_ text: String) { clipboard = text }
     func quit() {}
     var bundleName: String? { nil }
     func menuInfo() -> [PageTestRunner.MenuInfo] { [] }
@@ -178,6 +181,12 @@ final class FakeWindow: PlatformWindow {
     func reload() {}
     func focus() { focused += 1 }
     func close() { delegate?.windowDidClose() }
+    var dialogs: [FileDialog] = []
+    var messages: [MessageDialog] = []
+    /// What the user picks, and whether they press OK.
+    var picks: [URL] = []
+    func chooseFiles(_ dialog: FileDialog) async -> [URL] { dialogs.append(dialog); return picks }
+    func show(_ dialog: MessageDialog) async -> Bool { messages.append(dialog); return !picks.isEmpty }
     var testInfo: PageTestRunner.WindowInfo {
         PageTestRunner.WindowInfo(
             label: "", title: title, url: "", width: 0, height: 0, minWidth: 0, minHeight: 0,

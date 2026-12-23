@@ -56,6 +56,16 @@ final class WindowsPlatform: Platform {
         wings_win_open_url(url.absoluteString)
     }
 
+    func clipboardText() async -> String? {
+        guard let raw = wings_win_clipboard_read() else { return nil }
+        defer { wings_win_free(raw) }
+        return String(cString: raw)
+    }
+
+    func setClipboardText(_ text: String) {
+        wings_win_clipboard_write(text)
+    }
+
     func quit() {
         for window in windows { window.close() }
         wings_win_quit()

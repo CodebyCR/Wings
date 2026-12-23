@@ -18,6 +18,8 @@ Plattformunabhängiger Kern ohne Fenster:
   Meldungen der Webview (geladen, extern, neues Fenster, geschlossen).
 - Dateien über `wings://app` (`AppSchemeTests`): Dekodieren des Pfads, `Range` (206/416/ignoriert).
 - Rechte pro Fenster (`CapabilitiesTests`): Commands, Streams, Binär-Commands, Events.
+- Plugins (`PluginTests`): Pfade auf echten Dateien (`FileScope`: `..`, Symlinks, Nachbarordner), Commands und Dialoge auf der
+  Fake-Plattform. Die nativen Dialoge selbst prüft kein Test: nach Änderungen von Hand öffnen.
 - Aufrufer (`CommandContextTests`): welches Fenster ruft, auf allen vier Wegen.
 - Streams über ein Neuladen hinweg (`StreamPageTests`).
 - Bridge über fetch (`BridgeOverFetchTests`): Command-Aufruf, Key/Herkunft/Format, Routing, Events in
@@ -64,11 +66,12 @@ Prüfungen, die nur ein Toolkit kann (Titelleisten-Stile gibt es nur auf macOS).
   (`callAsyncJavaScript`, nicht von der CSP betroffen). Helfer: `test(name, fn, {timeout})` (Standard 10 s),
   `expect(label, actual, expected)`, `assert`, `rejects(promise)`, `eventually(fn, {timeout, interval})`,
   `sleep`, `host.openedExternally()` (im Test aufgezeichnete Links statt Browser), `host.devMode`,
-  `host.windows()`, `host.evaluateIn(label, script)`, `host.focus(label)`, `host.menus()`, `host.performMenu("Menü/Eintrag")`.
+  `host.windows()`, `host.evaluateIn(label, script)`, `host.focus(label)`, `host.menus()`, `host.performMenu("Menü/Eintrag")`,
+  `host.answerDialogs({ paths: ["$notes/a.md"] }, { ok: true }, {})` (Antworten der nächsten Dialoge; ohne: abgebrochen).
   Überspringen: `test(name, fn, { skip: "Grund" })` – zählt im Bericht als `skipped`, nicht als bestanden.
 - **Dev-Modus:** dieselben Specs mit `WINGS_DEV_URL=http://localhost:5173` gegen Vite; `csp.js` überspringt
   sich dort (Stand #2: 10 bestanden, 3 übersprungen).
-- **Specs heute:** `assets.js` (Range-Anfragen), `bridge.js` (Rundreisen, Fehlercodes, Events, API), `security.js` (Invoke-Key, iframes,
+- **Specs heute:** `plugins.js` (Dateien, Dialoge, Zwischenablage), `assets.js` (Range-Anfragen), `bridge.js` (Rundreisen, Fehlercodes, Events, API), `security.js` (Invoke-Key, iframes,
   Navigation), `csp.js` (`eval`, Inline-Skripte, Violation-Event), `events.js` (JS → Swift, Namensregel),
   `binary.js` (alle Body-Arten, 32 MB, Bild verarbeiten, Fehlercodes, Schlüssel), Reihenfolge von 200 schnellen Events in `events.js`,
   `windows.js` (Fenster öffnen mit Optionen, gezielte und Broadcast-Events, Menüs und Kürzel, Menü-Events ans
