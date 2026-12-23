@@ -4,6 +4,7 @@ Versions follow [Semantic Versioning](https://semver.org). Until 1.0 a minor ver
 
 ## Unreleased
 
+- **Fixed**: `wings dev`, `build` and `bundle` work on Windows when the newest Visual Studio instance has no C++ tools (SQL Server Management Studio).
 - **Changed**: the Web Inspector is off by default in release builds. Pass `developerTools: true` in `WindowOptions` to keep it.
 
 ## 0.1.0 – 2026-12-23

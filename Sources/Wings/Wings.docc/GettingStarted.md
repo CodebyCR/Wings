@@ -19,6 +19,10 @@ swift build --product wings
 export PATH="$(swift build --show-bin-path):$PATH"
 ```
 
+On Windows, `'stdlib.h' file not found` means that your newest Visual Studio instance has no C++ tools, for example
+SQL Server Management Studio ([swift-build#2120](https://github.com/swiftlang/swift-build/issues/2120)). Add
+`--build-system native` to both `swift build` commands. `wings` does this by itself when it builds your project.
+
 ## Create a project
 
 ```sh
