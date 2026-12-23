@@ -176,7 +176,7 @@ In code: `WindowOptions(title: "My App", devServerURL: URL(string: "http://local
 ## Contributing
 
 Bug reports and ideas are welcome as [issues](https://github.com/CodebyCR/Wings/issues) (many are in German;
-English is fine). Changes go through pull requests into `main`; the macOS, Linux and Windows checks have to pass.
+English is fine). [`CONTRIBUTING.md`](CONTRIBUTING.md) explains the setup and how pull requests work.
 How the tests work is described in [`docs/TESTING.md`](docs/TESTING.md), what comes next in [`ROADMAP.md`](ROADMAP.md).
 
 ## License
