@@ -43,17 +43,7 @@ jobs:
         shell: pwsh
         run: Scripts/windows/fetch-webview2.ps1 -Copy .build/debug
 
-      - name: Cache .build
-        uses: actions/cache@v4
-        with:
-          # Without the dependency checkouts: the cache breaks their symlinks on Windows (JavaScriptKit's
-          # BridgeJS plugin then fails to build), so SwiftPM clones them again.
-          path: |
-            .build
-            !.build/checkouts
-            !.build/repositories
-          key: spm-windows-${{ hashFiles('Package.swift', 'Package.resolved') }}-${{ hashFiles('Sources/**', 'Tests/**/*.swift') }}
-          restore-keys: spm-windows-${{ hashFiles('Package.swift', 'Package.resolved') }}-
+      # No .build cache: restoring it fails on symlinks and leaves a half-filled .build that doesn't build.
 
       - name: Build
         run: swift build --build-tests

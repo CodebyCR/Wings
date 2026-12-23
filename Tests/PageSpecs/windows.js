@@ -126,7 +126,8 @@ test("transparent and hidden title bar windows", async () => {
 test("a window calls only the commands it may", async () => {
   await open({ label: "limited", path: "/second.html", title: "Limited", commands: ["greet"] });
   const inLimited = (script) => host.evaluateIn("limited", script);
-  await eventually(async () => (await inLimited('return document.readyState === "complete" ? "ok" : null')) === "ok", { timeout: 5000 });
+  // Not just readyState: the empty page before the first navigation is "complete" too.
+  await eventually(async () => (await inLimited('return location.pathname === "/second.html" && document.readyState === "complete" && typeof wings === "object" ? "ok" : null')) === "ok", { timeout: 5000 });
   const code = (call) => inLimited(`try { await ${call}; return "ok"; } catch (error) { return error.code; }`);
   expect("allowed", await code('wings.invoke("greet", { name: "x" })'), "ok");
   expect("invoke", await code('wings.invoke("systemInfo")'), "forbidden_command");
