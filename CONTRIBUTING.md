@@ -4,8 +4,8 @@ Thanks for helping. Wings is early: until 1.0 a minor version may change the API
 
 ## Issues
 
-Bug reports and ideas are welcome as [issues](https://github.com/CodebyCR/Wings/issues). Many are written in German;
-English is fine. For a bug, say what you did, what you expected, what happened, and which OS, Swift version and web view
+Bug reports and ideas are welcome as [issues](https://github.com/CodebyCR/Wings/issues). Please write in
+English. For a bug, say what you did, what you expected, what happened, and which OS, Swift version and web view
 you used.
 
 Labels:
