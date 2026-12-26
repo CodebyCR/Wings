@@ -1,4 +1,5 @@
 // Runs in the real webview: WINGS_SELFTEST=1 swift run MarkdownViewer
+// The Swift page has to pass the same specs: VIEWER_FRONTEND=swift WINGS_SELFTEST=1 swift run MarkdownViewer
 const $ = (selector) => document.querySelector(selector);
 const ready = () => eventually(() => $("#document h1"), { timeout: 10000 });
 
@@ -41,6 +42,29 @@ test("a file that can't be read shows an error and keeps the document", async ()
   await eventually(() => !$("#error").hidden);
   expect("message", $("#error").textContent, "none.md can't be read as text.");
   expect("name", $("#name").textContent, "Welcome.md");
+});
+
+test("the menu opens a file too", async () => {
+  await ready();
+  await host.answerDialogs({ paths: [host.platform === "windows" ? "C:/missing/menu.md" : "/missing/menu.md"] });
+  await host.performMenu("File/Open…");
+  await eventually(() => $("#error").textContent === "menu.md can't be read as text.");
+});
+
+test("a file saved elsewhere updates the page and keeps the scroll position", async () => {
+  await ready();
+  const lines = Array.from({ length: 200 }, (_, i) => `<p>${i}</p>`).join("");
+  const changed = (title) => wings._emit("documentChanged", {
+    document: { name: "saved.md", html: `<h1 id="a-b">${title}</h1>${lines}`, headings: [{ id: "a-b", level: 1, text: title }] },
+  });
+  changed("One");
+  await eventually(() => $("#outline a").textContent === "One");
+  $("#document").scrollTop = 300;
+  changed("Two");
+  await eventually(() => $("#outline a").textContent === "Two" && $("#document h1").textContent === "Two");
+  expect("scroll position", $("#document").scrollTop, 300);
+  expect("name", $("#name").textContent, "saved.md");
+  expect("link", $("#outline a").getAttribute("href"), "#a-b");
 });
 
 test("the page can call nothing else", async () => {

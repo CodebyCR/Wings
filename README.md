@@ -139,11 +139,18 @@ Import `FoundationEssentials`, not `Foundation`, in Wasm code: a hello world is 
 cd Examples/MarkdownViewer && swift run MarkdownViewer ../../README.md
 ```
 
+Its page exists a second time in Swift; the [example's README](Examples/MarkdownViewer/README.md) compares the two.
+
+`Examples/Fractals`: written entirely in Swift. One renderer runs in the page as WebAssembly and in the host as native code.
+
+```sh
+Scripts/build-wasm-frontend.sh fractals
+cd Examples/Fractals && swift run -c release Fractals
+```
+
 `Examples/ElementaryCounter`: a counter written with [ElementaryUI](https://github.com/elementary-swift/elementary-ui),
-compiled to WebAssembly (Embedded Swift) and served from `wings://app` by a Wings host. Event payloads and
-command results are defined once in `Shared/` and used on both sides (`Codable` on the host; Embedded Swift
-has no `Codable`, so the frontend converts to JavaScript objects until
-[swift-serialization](https://github.com/swiftlang/swift-serialization) works there).
+compiled to WebAssembly and served from `wings://app` by a Wings host. Event payloads and command results are defined
+once in `Shared/` and used on both sides.
 
 ```sh
 Scripts/build-elementary-example.sh                 # Frontend → Host/Sources/ElementaryCounter/Web/app

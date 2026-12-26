@@ -1,0 +1,19 @@
+:root {
+  color-scheme: light dark;
+  font: 14px/1.4 system-ui, sans-serif;
+  --line: light-dark(#d9d9de, #3a3a40);
+  --bar: light-dark(#f4f4f6, #26262a);
+}
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+header, footer { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .5rem 1rem; background: var(--bar); }
+header { border-bottom: 1px solid var(--line); }
+footer { border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+label { display: flex; align-items: center; gap: .4rem; }
+select, button { font: inherit; }
+.buttons { display: flex; gap: .25rem; margin-left: auto; }
+.buttons button { min-width: 2rem; }
+#picture { display: block; width: 100%; height: 100%; background: #000; cursor: grab; }
+#picture:active { cursor: grabbing; }
+#zoom { margin-left: auto; opacity: .7; }
+#error { color: light-dark(#b3261e, #ff9a92); }
