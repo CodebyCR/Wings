@@ -5,6 +5,10 @@ import PackageDescription
 let package = Package(
     name: "MarkdownViewer",
     platforms: [.macOS(.v15)],
+    products: [
+        // Used by the Swift page (SwiftFrontend/) too.
+        .library(name: "MarkdownViewerShared", targets: ["MarkdownViewerShared"]),
+    ],
     dependencies: [
         // Your own project says: .package(url: "https://github.com/CodebyCR/Wings", …)
         .package(name: "Wings", path: "../.."),
@@ -21,7 +25,7 @@ let package = Package(
         .executableTarget(
             name: "MarkdownViewer",
             dependencies: ["MarkdownCore", "MarkdownViewerShared", .product(name: "Wings", package: "Wings")],
-            resources: [.copy("Frontend"), .copy("Welcome.md")]
+            resources: [.copy("Frontend"), .copy("FrontendSwift"), .copy("Welcome.md")]
         ),
         .testTarget(name: "MarkdownCoreTests", dependencies: ["MarkdownCore"]),
     ]

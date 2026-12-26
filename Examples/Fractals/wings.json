@@ -1,0 +1,14 @@
+{
+  "app" : "Fractals",
+  "bundle" : {
+    "identifier" : "com.example.fractals",
+    "version" : "0.1.0"
+  },
+  "frontend" : {
+    "kind" : "swift",
+    "package" : "Frontend",
+    "path" : "Sources/Fractals/Web",
+    "product" : "FractalsFrontend"
+  },
+  "shared" : "Sources/FractalCore"
+}

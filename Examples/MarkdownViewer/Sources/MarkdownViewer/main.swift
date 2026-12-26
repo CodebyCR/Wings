@@ -31,7 +31,13 @@ struct MarkdownViewerService: MarkdownViewerAPI {
     }
 }
 
-let frontend = Bundle.module.url(forResource: "Frontend", withExtension: nil)!
+// VIEWER_FRONTEND=swift shows the same page written in Swift (SwiftFrontend/), for comparison.
+let usesSwiftPage = ProcessInfo.processInfo.environment["VIEWER_FRONTEND"] == "swift"
+let frontend = Bundle.module.url(forResource: usesSwiftPage ? "FrontendSwift" : "Frontend", withExtension: nil)!
+guard !usesSwiftPage || FileManager.default.fileExists(atPath: frontend.appending(path: "app/index.js").path) else {
+    print("The Swift page isn't built yet. Run Scripts/build-wasm-frontend.sh viewer in the Wings repository first.")
+    exit(1)
+}
 let welcome = Bundle.module.url(forResource: "Welcome", withExtension: "md")!
 let requested = CommandLine.arguments.dropFirst().first.map { URL(fileURLWithPath: $0) }
 
@@ -45,7 +51,7 @@ do {
 
 MainActor.assumeIsolated {
     let app = WingsApp(frontend: frontend, options: WindowOptions(
-        title: "Markdown Viewer", width: 960, height: 680, minWidth: 480, minHeight: 320,
+        title: usesSwiftPage ? "Markdown Viewer (Swift page)" : "Markdown Viewer", width: 960, height: 680, minWidth: 480, minHeight: 320,
         // The page shows files from anywhere, so it gets exactly what it needs.
         capabilities: Capabilities(commands: ["currentDocument", "openDocument"], events: [])
     ))

@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0 a minor version (0.2) may change the API.
 
+## Unreleased
+
+- **Added**: the example `Fractals`, written entirely in Swift, and a Swift page for the example `MarkdownViewer`.
+
 ## 0.1.1 – 2026-12-24
 
 - **Added**: ready-made `wings` programs for macOS, Linux and Windows, attached to the release.

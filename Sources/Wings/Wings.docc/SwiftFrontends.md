@@ -27,4 +27,7 @@ Xcode's Swift can't build WebAssembly. You need [swiftly](https://www.swift.org/
 - If a build fails in `wings dev`, the window keeps the last working page and shows the compiler's errors over it.
 - Import `FoundationEssentials` instead of `Foundation`: a hello world is 12 MB instead of 51 MB.
 
+Two examples in the repository show both sides of the choice. `Examples/MarkdownViewer` has the same page in JavaScript and in
+Swift, with measurements. `Examples/Fractals` runs one renderer in the page and in the host.
+
 JavaScript frontends are smaller and reload faster. Choose Swift if sharing code and types matters more to you.

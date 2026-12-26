@@ -1,0 +1,3 @@
+# Built from SwiftFrontend/ by Scripts/build-wasm-frontend.sh.
+app/
+app.new/

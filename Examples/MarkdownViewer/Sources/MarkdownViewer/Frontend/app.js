@@ -34,5 +34,6 @@ byId("open").addEventListener("click", open);
 wings.listen("menu:open", open);
 wings.listen("documentChanged", ({ document }) => show(document)); // keeps the scroll position
 show(await wings.invoke("currentDocument"));
+performance.mark("first document"); // for Tests/PageBenchmarks
 
 export {}; // a module, so the top-level await above is allowed
