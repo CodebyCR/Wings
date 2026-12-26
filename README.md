@@ -43,7 +43,8 @@ for await (const step of wings.stream("progress", { id: 1 })) { … }   // break
 
 ## Documentation
 
-Install the command line on macOS or Linux with `brew install codebycr/tap/wings`; for Windows see Getting started.
+Install the command line on macOS or Linux with `brew install codebycr/tap/wings`; for apt and Windows see
+[Getting started](Sources/Wings/Wings.docc/GettingStarted.md#install-the-command-line).
 
 | Guide | |
 |---|---|
