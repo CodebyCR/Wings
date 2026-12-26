@@ -1,0 +1,75 @@
+name: Packages
+
+# Installs the published `wings` program the way users do (#77): with winget from the manifests in
+# Packaging/winget, and with apt from a repository signed with a throwaway key. Homebrew's formula lives in
+# CodebyCR/homebrew-tap.
+on:
+  pull_request:
+    paths:
+      - "Packaging/**"
+      - "Scripts/update-winget.sh"
+      - "Scripts/build-apt-repository.sh"
+      - ".github/workflows/packages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  winget:
+    name: winget
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate the manifests
+        run: |
+          winget --version
+          winget settings --enable LocalManifestFiles
+          winget validate --manifest Packaging\winget --disable-interactivity
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Install
+        run: |
+          winget install --manifest Packaging\winget --accept-package-agreements --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Use it in a new terminal
+        run: |
+          # The PATH a new terminal gets; the runner keeps its old one.
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          (Get-Command wings).Source
+          $version = (Select-String -Path Packaging\winget\CodebyCR.Wings.yaml -Pattern '^PackageVersion: (.*)$').Matches[0].Groups[1].Value
+          $output = wings --version
+          $output
+          if ($output -ne "wings $version") { throw "expected wings $version" }
+          wings new Probe --in $env:RUNNER_TEMP
+          if (-not (Test-Path "$env:RUNNER_TEMP\Probe\Package.swift")) { throw "no project" }
+
+  apt:
+    name: apt
+    runs-on: ubuntu-latest
+    container: debian:12-slim
+    timeout-minutes: 15
+    steps:
+      - run: apt-get update && apt-get install -y curl ca-certificates gnupg apt-utils
+      - uses: actions/checkout@v7
+      - name: Build the repository with a throwaway key
+        run: |
+          version=$(sed -n 's/^PackageVersion: //p' Packaging/winget/CodebyCR.Wings.yaml)
+          gpg --batch --passphrase '' --quick-generate-key "Throwaway test key" ed25519 sign 1d
+          Scripts/build-apt-repository.sh "$version" /srv/wings
+      - name: Install from it
+        run: |
+          version=$(sed -n 's/^PackageVersion: //p' Packaging/winget/CodebyCR.Wings.yaml)
+          echo "deb [signed-by=/srv/wings/wings.gpg] file:/srv/wings stable main" > /etc/apt/sources.list.d/wings.list
+          apt-get update
+          apt-get install -y --no-install-recommends wings
+          [ "$(wings --version)" = "wings $version" ]
+          wings new Probe --in /tmp
+          test -f /tmp/Probe/Package.swift

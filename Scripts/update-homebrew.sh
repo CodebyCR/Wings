@@ -14,9 +14,9 @@ text = open(path).read()
 def point(match):
     name = "wings-%s-%s.tar.gz" % (version, match["platform"])
     if name not in sums: sys.exit("%s is not in the release" % name)
-    return "%s/%s/%s\"%s\"%s\"" % (match["base"], version, name, match["between"], sums[name])
+    return "%s/%s/%s\"%s\"%s\"" % (match["base"], version, name, re.sub(r"version \"[\d.]+\"", "version \"%s\"" % version, match["between"]), sums[name])
 text, count = re.subn(
-    r"(?P<base>https://\S+/releases/download)/[^/\s]+/wings-[\d.]+-(?P<platform>[\w-]+)\.tar\.gz\"(?P<between>\s+sha256 )\"[0-9a-f]{64}\"",
+    r"(?P<base>https://\S+/releases/download)/[^/\s]+/wings-[\d.]+-(?P<platform>[\w-]+)\.tar\.gz\"(?P<between>\s+(?:version \"[\d.]+\"[^\n]*\s+)?sha256 )\"[0-9a-f]{64}\"",
     point, text)
 if count != 3: sys.exit("expected 3 downloads in the formula, found %d" % count)
 open(path, "w").write(text)
