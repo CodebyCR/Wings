@@ -11,7 +11,19 @@ heißen und direkt nach dem Merge gesetzt werden: Vorher findet ein neues Projek
 5. Prüfen: `wings new Probe` ohne `--wings-path`, darin `wings build --debug`.
 6. Homebrew: in einem Checkout von `CodebyCR/homebrew-tap` die Formel auf das neue Release stellen, committen und pushen:
    `Scripts/update-homebrew.sh 0.1.2 ../homebrew-tap`. Danach `brew update && brew upgrade wings` und `brew test wings`.
-7. Doku-Seite veröffentlichen: Actions → „Docs“ → „Run workflow“ (GitHub Pages muss dafür an sein, Quelle „GitHub Actions“).
+7. winget: `Scripts/update-winget.sh 0.1.2`, unter Windows testen (unten), dann die drei Dateien aus `Packaging/winget` als
+   `manifests/c/CodebyCR/Wings/0.1.2/` per Pull Request an `microsoft/winget-pkgs` geben.
+8. Doku-Seite veröffentlichen: Actions → „Docs“ → „Run workflow“ (GitHub Pages muss dafür an sein, Quelle „GitHub Actions“).
 
 Die Programme baut `Scripts/package-cli.sh` (auch lokal, Ergebnis in `dist/cli/`). Ohne Tag baut der Workflow sie nur als
 Artefakte: bei Pull Requests, die das Paketieren ändern, und von Hand über „Run workflow“.
+
+winget-Eintrag testen, in einer PowerShell im Wings-Checkout (die erste Zeile einmalig, als Administrator):
+
+```powershell
+winget settings --enable LocalManifestFiles
+winget validate --manifest Packaging\winget
+winget install --manifest Packaging\winget
+wings --version                                     # in einem neuen Terminal
+winget uninstall --manifest Packaging\winget
+```
