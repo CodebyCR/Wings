@@ -17,8 +17,18 @@ With [Homebrew](https://brew.sh), on macOS and Linux:
 brew install codebycr/tap/wings     # update later with: brew upgrade wings
 ```
 
-Without Homebrew, and on Windows: download `wings` for your system from the
-[latest release](https://github.com/CodebyCR/Wings/releases/latest), unpack it and put it on your `PATH`. On macOS, a browser download is blocked at first; `xattr -d com.apple.quarantine wings` allows it.
+With apt, on Debian 12 or later and Ubuntu 22.04 or later:
+
+```sh
+sudo mkdir -p /etc/apt/keyrings
+sudo curl -fsSL -o /etc/apt/keyrings/wings.gpg https://codebycr.github.io/apt/wings.gpg
+echo "deb [signed-by=/etc/apt/keyrings/wings.gpg] https://codebycr.github.io/apt stable main" | sudo tee /etc/apt/sources.list.d/wings.list
+sudo apt update && sudo apt install wings
+```
+
+Otherwise, and on Windows: download `wings` for your system from the
+[latest release](https://github.com/CodebyCR/Wings/releases/latest), unpack it and put it on your `PATH`. On macOS, a browser
+download is blocked at first; `xattr -d com.apple.quarantine wings` allows it.
 On Windows it needs the Microsoft Visual C++ runtime, which comes with Visual Studio.
 
 Or build it from a checkout:

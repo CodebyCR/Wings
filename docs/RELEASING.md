@@ -13,10 +13,15 @@ heißen und direkt nach dem Merge gesetzt werden: Vorher findet ein neues Projek
    `Scripts/update-homebrew.sh 0.1.2 ../homebrew-tap`. Danach `brew update && brew upgrade wings` und `brew test wings`.
 7. winget: `Scripts/update-winget.sh 0.1.2`, unter Windows testen (unten), dann die drei Dateien aus `Packaging/winget` als
    `manifests/c/CodebyCR/Wings/0.1.2/` per Pull Request an `microsoft/winget-pkgs` geben.
-8. Doku-Seite veröffentlichen: Actions → „Docs“ → „Run workflow“ (GitHub Pages muss dafür an sein, Quelle „GitHub Actions“).
+8. apt: in `CodebyCR/apt` die Version in `VERSION` eintragen und auf `main` pushen. Der Workflow dort baut die Pakete,
+   signiert, probiert die Installation und veröffentlicht.
+9. Doku-Seite veröffentlichen: Actions → „Docs“ → „Run workflow“ (GitHub Pages muss dafür an sein, Quelle „GitHub Actions“).
 
 Die Programme baut `Scripts/package-cli.sh` (auch lokal, Ergebnis in `dist/cli/`). Ohne Tag baut der Workflow sie nur als
 Artefakte: bei Pull Requests, die das Paketieren ändern, und von Hand über „Run workflow“.
+
+Der apt-Schlüssel ist das Secret `APT_SIGNING_KEY` in `CodebyCR/apt` (Umgebung `github-pages`); eine Kopie braucht einen
+sicheren Ort, denn ein neuer Schlüssel müsste auf jedem System neu eingerichtet werden.
 
 winget-Eintrag testen, in einer PowerShell im Wings-Checkout (die erste Zeile einmalig, als Administrator):
 
