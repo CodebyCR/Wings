@@ -29,6 +29,11 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v7
+      # The runner's winget is older than the manifests' schema.
+      - name: Update winget
+        run: |
+          Install-Module Microsoft.WinGet.Client -Force -Repository PSGallery
+          Repair-WinGetPackageManager -Latest -Force
       - name: Validate the manifests
         run: |
           winget --version
