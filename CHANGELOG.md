@@ -5,6 +5,7 @@ Versions follow [Semantic Versioning](https://semver.org). Until 1.0 a minor ver
 ## Unreleased
 
 - **Added**: the example `Fractals`, written entirely in Swift, and a Swift page for the example `MarkdownViewer`.
+- **Added**: install the `wings` command line with Homebrew: `brew install codebycr/tap/wings`.
 
 ## 0.1.1 – 2026-12-24
 
