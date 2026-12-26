@@ -107,4 +107,4 @@ JSON/Base64 (docs/BENCHMARKS.md).
 - Updater → **erledigt für macOS (#20)**: eigener signierter Feed statt Sparkle (keine Abhängigkeit, später auch für Windows);
   offen: Windows
 - Doku-Seite (DocC, `Scripts/build-docs.sh`) und Beispiel-App (`Examples/MarkdownViewer`) → **erledigt (#21)**
-- Release 0.1: vorbereitet, Ablauf in `docs/RELEASING.md`; danach die CLI über Homebrew und winget
+- Release 0.1: vorbereitet, Ablauf in `docs/RELEASING.md`; CLI über Homebrew (`CodebyCR/homebrew-tap`) → **erledigt**; offen: winget und apt (#77)
