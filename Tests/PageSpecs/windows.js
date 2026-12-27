@@ -35,13 +35,18 @@ test("the Edit menu copies and pastes in the page", async () => {
   try {
     source.focus();
     source.select();
+    // performMenu can return before the webview has run the command (Windows), so wait for each effect:
+    // moving the focus too early would copy from the empty target.
+    const until = (what, done) => eventually(async () => assert(await done(), `not ${what}`) ?? true, { timeout: 3000 });
     await host.performMenu("Edit/Copy");
+    await until("copied", async () => (await wings.invoke("clipboard.readText")) === text);
     target.focus();
     await host.performMenu("Edit/Paste");
-    await eventually(() => (target.value === text ? true : null), { timeout: 3000 });
+    await until("pasted", () => target.value === text);
     await host.performMenu("Edit/Select All");
+    await until("selected", () => target.selectionStart === 0 && target.selectionEnd === text.length);
     await host.performMenu("Edit/Cut");
-    await eventually(() => (target.value === "" ? true : null), { timeout: 3000 });
+    await until("cut", () => target.value === "");
   } finally {
     source.remove();
     target.remove();
