@@ -7,18 +7,20 @@
 set -eu
 cd "$(dirname "$0")/.."
 OUT=.build/docs
-GRAPHS=.build/symbol-graphs
+BUILD=.build/docs-build
+# Inside the build folder: Swift writes the symbol graphs only when it compiles, so they must live as long as the build.
+GRAPHS=$BUILD/symbol-graphs
 BASE=Wings
 [ "${1:-}" = "--preview" ] && BASE=/
 
-rm -rf "$OUT" "$GRAPHS"
-mkdir -p "$GRAPHS"
+rm -rf "$OUT" "$GRAPHS/wings"
+mkdir -p "$GRAPHS/wings"
 # Its own build folder: the flags would make the next normal build start over.
-swift build --scratch-path .build/docs-build --target Wings \
+swift build --scratch-path "$BUILD" --target Wings \
   -Xswiftc -emit-symbol-graph -Xswiftc -emit-symbol-graph-dir -Xswiftc "$PWD/$GRAPHS"
 # Only Wings' own module; the shared one is part of its API but has no pages of its own.
-mkdir -p "$GRAPHS/wings"
-mv "$GRAPHS"/Wings.symbols.json "$GRAPHS"/Wings@*.symbols.json "$GRAPHS/wings/" 2>/dev/null || true
+cp "$GRAPHS/Wings.symbols.json" "$GRAPHS/wings/"
+cp "$GRAPHS"/Wings@*.symbols.json "$GRAPHS/wings/" 2>/dev/null || true
 xcrun docc convert Sources/Wings/Wings.docc --additional-symbol-graph-dir "$GRAPHS/wings" --output-path "$OUT" \
   --fallback-display-name Wings --fallback-bundle-identifier io.github.codebycr.wings \
   --transform-for-static-hosting --hosting-base-path "$BASE" --warnings-as-errors
