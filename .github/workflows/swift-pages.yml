@@ -1,0 +1,145 @@
+name: Swift pages
+
+# The example pages written in Swift: built to WebAssembly once, then their page specs in WebKitGTK (Linux) and
+# WebView2 (Windows). Started by hand (Actions → Swift pages → Run workflow), because a cold build takes minutes;
+# pull requests run it only when they change the workflow or its scripts.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/swift-pages.yml"
+      - "Scripts/build-wasm-frontend.sh"
+      - "Scripts/linux/example-page-tests.sh"
+      - "Scripts/windows/example-page-tests.ps1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swift-pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pages:
+    name: Build ${{ matrix.page }} (WebAssembly)
+    runs-on: ubuntu-latest
+    container: swift:6.4.3-noble
+    timeout-minutes: 30
+    # Side by side: each page is its own package and compiles swift-syntax again (about 9 minutes).
+    strategy:
+      matrix:
+        include:
+          - page: counter
+            app: Examples/ElementaryCounter/Host/Sources/ElementaryCounter/Web/app
+          - page: viewer
+            app: Examples/MarkdownViewer/Sources/MarkdownViewer/FrontendSwift/app
+          - page: fractals
+            app: Examples/Fractals/Sources/Fractals/Web/app
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Node
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends nodejs npm python3
+
+      # The image is the toolchain from .swift-version, so a stand-in for `swiftly run` is enough.
+      - name: Swift SDK for WebAssembly
+        run: |
+          case "$(swift --version 2>&1)" in
+            *"swift-$(cat .swift-version)-RELEASE"*) ;;
+            *) echo "The image's Swift isn't the one in .swift-version" >&2; exit 1 ;;
+          esac
+          printf '#!/bin/sh\n[ "$1" = run ] && shift\nexec "$@"\n' > /usr/local/bin/swiftly
+          chmod +x /usr/local/bin/swiftly
+          . Scripts/wasm-sdk.env
+          swift sdk install "$WASM_SDK_URL" --checksum "$WASM_SDK_CHECKSUM"
+
+      # Without wasm-opt: about three times larger, but the same code.
+      - name: Build
+        run: Scripts/build-wasm-frontend.sh ${{ matrix.page }}
+
+      # The artifact keeps the path from the repository's root, so the test jobs unpack all three there.
+      - name: Collect
+        run: |
+          mkdir -p "pages/$(dirname "${{ matrix.app }}")"
+          mv "${{ matrix.app }}" "pages/${{ matrix.app }}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: swift-page-${{ matrix.page }}
+          path: pages
+          if-no-files-found: error
+          retention-days: 7
+
+  linux:
+    name: Page tests in WebKitGTK (Linux)
+    needs: pages
+    runs-on: ubuntu-latest
+    container: swift:6.4.3-noble
+    timeout-minutes: 30
+    env:
+      GTK_A11Y: none
+      WINGS_PAGE_TIMEOUT: "180"
+    steps:
+      - uses: actions/checkout@v7
+
+      # Keep in sync with Scripts/linux/Dockerfile.
+      - name: WebKitGTK and a virtual display
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            libwebkitgtk-6.0-dev xvfb xauth dbus-x11 fonts-dejavu-core
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: swift-page-*
+          merge-multiple: true
+
+      - name: Counter
+        run: Scripts/linux/example-page-tests.sh counter
+
+      - name: Markdown Viewer
+        if: ${{ !cancelled() }}
+        run: Scripts/linux/example-page-tests.sh viewer
+
+      - name: Fractals
+        if: ${{ !cancelled() }}
+        run: Scripts/linux/example-page-tests.sh fractals
+
+  windows:
+    name: Page tests in WebView2 (Windows)
+    needs: pages
+    # Visual Studio 2022, see windows.yml.
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      WINGS_PAGE_TIMEOUT: "180"
+    steps:
+      # Specs compare text: keep LF line endings.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+
+      - uses: compnerd/gha-setup-swift@main
+        with:
+          swift-version: swift-6.4.3-release
+          swift-build: 6.4.3-RELEASE
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: swift-page-*
+          merge-multiple: true
+
+      - name: Counter
+        run: Scripts/windows/example-page-tests.ps1 counter
+
+      - name: Markdown Viewer
+        if: ${{ !cancelled() }}
+        run: Scripts/windows/example-page-tests.ps1 viewer
+
+      - name: Fractals
+        if: ${{ !cancelled() }}
+        run: Scripts/windows/example-page-tests.ps1 fractals

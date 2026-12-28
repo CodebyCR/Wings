@@ -21,6 +21,8 @@ struct PageTestRunnerTests {
         #expect(files.map(\.lastPathComponent) == ["a.js", "b.js", "single.js", "missing.js"])
         let absolute = PageTestRunner.specFiles(from: folder.appending(path: "specs").path, currentDirectory: URL(fileURLWithPath: "/"))
         #expect(absolute.map(\.lastPathComponent) == ["a.js", "b.js"])
+        let sibling = PageTestRunner.specFiles(from: "../specs", currentDirectory: folder.appending(path: "specs"))
+        #expect(sibling.map(\.lastPathComponent) == ["a.js", "b.js"])
     }
 
     @Test func startsOnlyWhenRequestedAndNeverInAChild() {

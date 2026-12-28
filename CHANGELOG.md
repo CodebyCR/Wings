@@ -7,6 +7,7 @@ Versions follow [Semantic Versioning](https://semver.org). Until 1.0 a minor ver
 - **Added**: the example `Fractals`, written entirely in Swift, and a Swift page for the example `MarkdownViewer`.
 - **Added**: install the `wings` command line with Homebrew: `brew install codebycr/tap/wings`.
 - **Added**: an [apt repository](https://github.com/CodebyCR/apt) for Debian and Ubuntu with the `wings` command line.
+- **Fixed**: page tests on Windows find the specs in a folder given with `..` (`WINGS_PAGE_TESTS=../PageSpecs`).
 
 ## 0.1.1 – 2026-12-24
 
