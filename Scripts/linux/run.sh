@@ -11,5 +11,6 @@ mkdir -p "$cache"
 container system status >/dev/null 2>&1 || container system start --enable-kernel-install
 container image inspect wings-linux:latest >/dev/null 2>&1 \
     || container build -t wings-linux:latest -f "$repo/Scripts/linux/Dockerfile" "$repo/Scripts/linux"
-exec container run --rm --cpus 8 --memory 12G -v "$repo":/src -v "$cache":/src/.build -w /src \
+# --init: xvfb-run as process 1 can wait forever for the signal that its display is ready.
+exec container run --init --rm --cpus 8 --memory 12G -v "$repo":/src -v "$cache":/src/.build -w /src \
     wings-linux:latest "$@"

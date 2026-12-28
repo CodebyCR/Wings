@@ -57,12 +57,16 @@ WINGS_PAGE_TESTS=Tests/PageSpecs/csp.js swift run WingsDemo # einzelne Dateien/O
 WINGS_PAGE_REPORT=report.json WINGS_PAGE_TIMEOUT=30 …      # JSON-Bericht, Sekunden pro Spec
 WINGS_TRANSPORT=fetch WINGS_SELFTEST=1 swift run WingsDemo # dieselben Specs über fetch (wie Linux/Windows)
 Scripts/linux/run.sh Scripts/linux/page-tests.sh           # alle Specs unter Linux (WebKitGTK, Xvfb)
+Scripts/linux/run.sh Scripts/linux/example-page-tests.sh fractals # Beispiele: counter|viewer|viewer-js|fractals
 ```
 
 Unter Linux laufen alle Specs in WebKitGTK unter Xvfb, unter Windows in WebView2 auf dem GitHub-Runner
 (`windows.yml`; lokal: `Scripts/windows/fetch-webview2.ps1 -Copy .build/debug`, dann
 `$env:WINGS_SELFTEST=1; .build/debug/WingsDemo.exe`). `host.platform` („macos“, „linux“, „windows“) trennt
 Prüfungen, die nur ein Toolkit kann (Titelleisten-Stile gibt es nur auf macOS).
+
+Die in Swift geschriebenen Seiten der Beispiele laufen unter Linux nur lokal, nicht in CI. Vorher bauen:
+`Scripts/build-wasm-frontend.sh counter|viewer|fractals`; eine auf macOS gebaute Seite genügt.
 
 - **Frische App pro Spec:** Der Läufer startet die App je Spec als Kindprozess (`WINGS_PAGE_SPEC=<datei>`),
   Zeitlimit pro Spec (Standard 30 s, danach `terminate`/`SIGKILL`), Exit-Code 0 nur wenn alles grün.

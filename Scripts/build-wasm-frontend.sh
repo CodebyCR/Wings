@@ -55,7 +55,9 @@ mkdir -p "$OUT/vendor/browser_wasi_shim"
 cp "$TMP"/package/dist/*.js "$OUT/vendor/browser_wasi_shim/"
 cp "$TMP"/package/LICENSE* "$OUT/vendor/browser_wasi_shim/" 2>/dev/null || true
 rm -rf "$TMP"
-sed -i '' "s|from '@bjorn3/browser_wasi_shim'|from '../vendor/browser_wasi_shim/index.js'|" "$OUT/platforms/browser.js"
+# -i.bak: the one spelling of "in place" that both macOS' and GNU sed understand.
+sed -i.bak "s|from '@bjorn3/browser_wasi_shim'|from '../vendor/browser_wasi_shim/index.js'|" "$OUT/platforms/browser.js"
+rm "$OUT/platforms/browser.js.bak"
 grep -q "vendor/browser_wasi_shim/index.js" "$OUT/platforms/browser.js" || { echo "couldn't patch the WASI shim import" >&2; exit 1; }
 
 # Only what the browser loads.

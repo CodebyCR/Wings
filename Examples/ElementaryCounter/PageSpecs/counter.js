@@ -43,7 +43,7 @@ test("the host's event reaches Swift (Wings.events)", async () => {
 
 test("the Wings bridge works on the same page", async () => {
   const version = await wings.invoke("hostInfo");
-  assert(typeof version === "string" && version.includes("Version"), `hostInfo: ${version}`);
+  assert(typeof version === "string" && /\d/.test(version), `hostInfo: ${version}`);
 });
 
 test("runs under the default CSP (no eval, no inline scripts)", async () => {

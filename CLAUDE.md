@@ -341,7 +341,8 @@ Größen (ohne Debug-Infos): reine Standardbibliothek 5,7 MB, `FoundationEssenti
 - Foundation unter Linux hängt an `URL(fileURLWithPath:)` vorhandener Ordner ein „/“ an, macOS nicht.
 - Linux lokal: `Scripts/linux/run.sh <befehl>` (Apple `container`, Image aus `Scripts/linux/Dockerfile`:
   Swift 6.4.3 + WebKitGTK 6.0 + Xvfb; `.build-linux` über `/src/.build` gemountet). Seiten-Tests:
-  `Scripts/linux/run.sh Scripts/linux/page-tests.sh [spec…]`. Laufende Container nur gezielt per ID stoppen.
+  `Scripts/linux/run.sh Scripts/linux/page-tests.sh [spec…]`, Beispiele: `Scripts/linux/example-page-tests.sh <beispiel>`.
+  `container run` braucht `--init`: `xvfb-run` als Prozess 1 kann sonst ewig warten. Laufende Container nur gezielt per ID stoppen.
   Hängt jeder Start bei „Starting container“ (auch `alpine`): Ein früherer Container steckt in `open()` auf einem Mount
   vom externen Volume (`sample <pid von container-runtime-linux>` zeigt es) und blockiert den Dienst. Diesen einen Helfer
   beenden und eine Kopie des Repos auf der internen Platte mounten.
