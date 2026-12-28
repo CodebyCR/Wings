@@ -163,7 +163,8 @@ public enum PageTestRunner {
     public static func specFiles(from request: String, currentDirectory: URL) -> [URL] {
         request.split(separator: ",").flatMap { part -> [URL] in
             let path = part.trimmingCharacters(in: .whitespaces)
-            let url = path.hasPrefix("/") ? URL(fileURLWithPath: path) : currentDirectory.appending(path: path)
+            // Without "..": Windows can't list a folder whose path contains it.
+            let url = (path.hasPrefix("/") ? URL(fileURLWithPath: path) : currentDirectory.appending(path: path)).standardizedFileURL
             var isDirectory: ObjCBool = false
             guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return [url] }
             guard isDirectory.boolValue else { return [url] }

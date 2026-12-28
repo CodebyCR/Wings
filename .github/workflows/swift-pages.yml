@@ -21,10 +21,20 @@ concurrency:
 
 jobs:
   pages:
-    name: Build the pages (WebAssembly)
+    name: Build ${{ matrix.page }} (WebAssembly)
     runs-on: ubuntu-latest
     container: swift:6.4.3-noble
-    timeout-minutes: 45
+    timeout-minutes: 30
+    # Side by side: each page is its own package and compiles swift-syntax again (about 9 minutes).
+    strategy:
+      matrix:
+        include:
+          - page: counter
+            app: Examples/ElementaryCounter/Host/Sources/ElementaryCounter/Web/app
+          - page: viewer
+            app: Examples/MarkdownViewer/Sources/MarkdownViewer/FrontendSwift/app
+          - page: fractals
+            app: Examples/Fractals/Sources/Fractals/Web/app
     steps:
       - uses: actions/checkout@v7
 
@@ -36,30 +46,29 @@ jobs:
       # The image is the toolchain from .swift-version, so a stand-in for `swiftly run` is enough.
       - name: Swift SDK for WebAssembly
         run: |
-          swift --version 2>&1 | grep -q "swift-$(cat .swift-version)-RELEASE"
+          case "$(swift --version 2>&1)" in
+            *"swift-$(cat .swift-version)-RELEASE"*) ;;
+            *) echo "The image's Swift isn't the one in .swift-version" >&2; exit 1 ;;
+          esac
           printf '#!/bin/sh\n[ "$1" = run ] && shift\nexec "$@"\n' > /usr/local/bin/swiftly
           chmod +x /usr/local/bin/swiftly
           . Scripts/wasm-sdk.env
           swift sdk install "$WASM_SDK_URL" --checksum "$WASM_SDK_CHECKSUM"
 
       # Without wasm-opt: about three times larger, but the same code.
-      - name: Counter
-        run: Scripts/build-wasm-frontend.sh counter
+      - name: Build
+        run: Scripts/build-wasm-frontend.sh ${{ matrix.page }}
 
-      - name: Markdown Viewer
-        run: Scripts/build-wasm-frontend.sh viewer
+      # The artifact keeps the path from the repository's root, so the test jobs unpack all three there.
+      - name: Collect
+        run: |
+          mkdir -p "pages/$(dirname "${{ matrix.app }}")"
+          mv "${{ matrix.app }}" "pages/${{ matrix.app }}"
 
-      - name: Fractals
-        run: Scripts/build-wasm-frontend.sh fractals
-
-      # The paths in the artifact start below Examples/.
       - uses: actions/upload-artifact@v7
         with:
-          name: swift-pages
-          path: |
-            Examples/ElementaryCounter/Host/Sources/ElementaryCounter/Web/app
-            Examples/MarkdownViewer/Sources/MarkdownViewer/FrontendSwift/app
-            Examples/Fractals/Sources/Fractals/Web/app
+          name: swift-page-${{ matrix.page }}
+          path: pages
           if-no-files-found: error
           retention-days: 7
 
@@ -84,8 +93,8 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: swift-pages
-          path: Examples
+          pattern: swift-page-*
+          merge-multiple: true
 
       - name: Counter
         run: Scripts/linux/example-page-tests.sh counter
@@ -121,8 +130,8 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: swift-pages
-          path: Examples
+          pattern: swift-page-*
+          merge-multiple: true
 
       - name: Counter
         run: Scripts/windows/example-page-tests.ps1 counter
