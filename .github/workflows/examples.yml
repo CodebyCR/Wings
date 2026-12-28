@@ -1,7 +1,7 @@
 name: Examples
 
 # Unit tests and page specs of Examples/MarkdownViewer, and the host of Examples/Fractals, when they or Wings itself change.
-# The pages written in Swift need the WebAssembly toolchain and a long first build, so they are only tested locally.
+# The pages written in Swift need the WebAssembly toolchain and a long first build, so swift-pages.yml tests them.
 on:
   pull_request:
     paths:

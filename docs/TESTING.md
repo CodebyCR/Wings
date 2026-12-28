@@ -65,8 +65,10 @@ Unter Linux laufen alle Specs in WebKitGTK unter Xvfb, unter Windows in WebView2
 `$env:WINGS_SELFTEST=1; .build/debug/WingsDemo.exe`). `host.platform` („macos“, „linux“, „windows“) trennt
 Prüfungen, die nur ein Toolkit kann (Titelleisten-Stile gibt es nur auf macOS).
 
-Die in Swift geschriebenen Seiten der Beispiele laufen unter Linux nur lokal, nicht in CI. Vorher bauen:
-`Scripts/build-wasm-frontend.sh counter|viewer|fractals`; eine auf macOS gebaute Seite genügt.
+Die in Swift geschriebenen Seiten der Beispiele prüft der Workflow `swift-pages.yml` unter Linux und Windows. Er startet von
+Hand (Actions → Swift pages → Run workflow) oder wenn ein PR ihn oder seine Skripte ändert. Lokal vorher bauen:
+`Scripts/build-wasm-frontend.sh counter|viewer|fractals`; eine auf macOS gebaute Seite genügt. Unter Windows:
+`Scripts/windows/example-page-tests.ps1 <beispiel>`.
 
 - **Frische App pro Spec:** Der Läufer startet die App je Spec als Kindprozess (`WINGS_PAGE_SPEC=<datei>`),
   Zeitlimit pro Spec (Standard 30 s, danach `terminate`/`SIGKILL`), Exit-Code 0 nur wenn alles grün.
