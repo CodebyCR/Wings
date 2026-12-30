@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0 a minor version (0.2) may change the API.
 
-## Unreleased
+## 0.1.2 – 2026-12-30
 
 - **Added**: the example `Fractals`, written entirely in Swift, and a Swift page for the example `MarkdownViewer`.
 - **Added**: install the `wings` command line with Homebrew: `brew install codebycr/tap/wings`.
@@ -10,6 +10,8 @@ Versions follow [Semantic Versioning](https://semver.org). Until 1.0 a minor ver
 - **Fixed**: page tests on Windows find the specs in a folder given with `..` (`WINGS_PAGE_TESTS=../PageSpecs`).
 - **Fixed**: notifications on Windows are toasts and stay in the notification center. Wings names the program for
   them under `HKCU\Software\Classes\AppUserModelId`.
+- **Known issue**: on Windows, if the newest Visual Studio instance has no C++ tools, the 0.1.1 fix is only enough in
+  the Visual Studio environment (`vcvars64.bat`).
 
 ## 0.1.1 – 2026-12-24
 
