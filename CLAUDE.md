@@ -364,6 +364,9 @@ Größen (ohne Debug-Infos): reine Standardbibliothek 5,7 MB, `FoundationEssenti
   (Strg+C …) behandelt WebView2 selbst, eigene Kürzel über `AcceleratorKeyPressed`. Bearbeiten-Menü per DevTools-Protokoll (`Input.dispatchKeyEvent` mit `commands`):
   `document.execCommand("paste")` aus einem Skript darf in Chromium die Zwischenablage nicht lesen (#56). Iterieren ohne PR (sonst läuft die
   macOS-CI mit): `windows.yml` vorübergehend auf Pushes des Branches auslösen, vor dem PR zurücknehmen.
+- Callbacks aus C von fremden Threads (Windows-Dialoge) als Top-Level-Funktionen schreiben: ein Closure in einer
+  `@MainActor`-Methode erbt die Isolation, Swift 6 bricht beim Aufruf von einem anderen Thread ab (`0xC000001D`, #71).
+  `host.answerDialogs` umgeht den nativen Weg; `Tests/PageSpecs/dialogs.js` geht ihn wirklich.
 - WebKits Hilfsprozesse erben stdout des Kindprozesses: der Seiten-Testläufer liest nur bis zur Ergebniszeile,
   nicht bis EOF (sonst hängt er unter Linux).
 - Ohne `NSApp.mainMenu` (mit Bearbeiten-Menü) erreichen ⌘C/⌘V/⌘A die Web-View nicht.

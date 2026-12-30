@@ -87,6 +87,8 @@ void wings_win_file_dialog(WingsWinWindow *window, int mode, const char *title, 
 /// for OK; called exactly once, on another thread.
 void wings_win_message_dialog(WingsWinWindow *window, const char *title, const char *message, int style, int question,
                               void (*done)(int ok, void *data), void *data);
+/// For page tests: presses OK or Cancel in this process's open dialogs, like a click. Returns 0 if none is open.
+int wings_win_close_dialog(int ok);
 /// The clipboard's text or NULL; free with wings_win_free.
 char *wings_win_clipboard_read(void);
 void wings_win_clipboard_write(const char *text);

@@ -37,10 +37,13 @@ public enum PageTestRunner {
     public static let performMenuCommand = "__wings_test_performMenu"
     /// Command behind `host.answerDialogs()`.
     public static let answerDialogsCommand = "__wings_test_answerDialogs"
+    /// Command behind `host.closeDialog()`.
+    public static let closeDialogCommand = "__wings_test_closeDialog"
     /// All of them; a spec may call them from windows with limited `Capabilities` too.
     static let hostCommands: Set<String> = [
         openedExternallyCommand, openStreamsCommand, windowsCommand, evaluateInWindowCommand,
         focusWindowCommand, menusCommand, performMenuCommand, answerDialogsCommand,
+        closeDialogCommand,
     ]
 
     public struct WindowInfo: Codable, Sendable, Equatable {
@@ -81,6 +84,13 @@ public enum PageTestRunner {
         /// Paths as pages write them (`$name/…` or absolute).
         public var paths: [String]?
         public var ok: Bool?
+        /// Show the real dialog instead; the spec closes it with `host.closeDialog()` (Windows only).
+        public var native: Bool?
+    }
+
+    public struct CloseDialog: Codable, Sendable {
+        /// Press OK instead of Cancel.
+        public var ok: Bool
     }
 
     public struct DialogAnswers: Codable, Sendable {

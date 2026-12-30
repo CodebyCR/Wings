@@ -41,6 +41,13 @@ public protocol Platform: AnyObject {
     func menuInfo() -> [PageTestRunner.MenuInfo]
     /// Performs the item at "Menu/Item" like a click.
     func performMenuItem(_ path: String) throws
+    /// For page tests: presses OK or Cancel in an open native dialog. False if there is none.
+    func closeNativeDialog(ok: Bool) -> Bool
+}
+
+extension Platform {
+    /// Only Windows can; its dialogs are the ones tests need to reach (#71).
+    func closeNativeDialog(ok: Bool) -> Bool { false }
 }
 
 /// One window with its webview.

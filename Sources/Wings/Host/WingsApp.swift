@@ -329,12 +329,13 @@ public final class WingsApp {
         }
     }
 
-    /// The answer to a dialog in a page-spec process (cancelled if the spec gave none); nil in a normal run.
+    /// The answer to a dialog in a page-spec process (cancelled if the spec gave none); nil in a normal run and
+    /// for a `native` answer, which lets the real dialog appear.
     func nextTestAnswer() -> PageTestRunner.DialogAnswer? {
         guard let answers = testAnswers else { return nil }
         guard let next = answers.first else { return PageTestRunner.DialogAnswer() }
         testAnswers = Array(answers.dropFirst())
-        return next
+        return next.native == true ? nil : next
     }
 
     /// Commands behind `host.*` in page specs (only registered in a spec process).
@@ -344,6 +345,9 @@ public final class WingsApp {
         commands.register(PageTestRunner.answerDialogsCommand) { @MainActor [weak self] (arguments: PageTestRunner.DialogAnswers) -> Bool in
             self?.testAnswers = arguments.answers
             return true
+        }
+        commands.register(PageTestRunner.closeDialogCommand) { @MainActor [weak self] (arguments: PageTestRunner.CloseDialog) -> Bool in
+            self?.platform.closeNativeDialog(ok: arguments.ok) ?? false
         }
         commands.register(PageTestRunner.openedExternallyCommand) { opened.all }
         commands.register(PageTestRunner.openStreamsCommand) { [weak self] (arguments: PageTestRunner.WindowLabel) async -> Int in
