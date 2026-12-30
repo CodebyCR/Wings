@@ -102,8 +102,9 @@ void wings_win_tray_menu_reset(void);
 void wings_win_tray_menu_add(const char *title, int command);
 int wings_win_tray_show(const char *icon, const char *tooltip);
 void wings_win_tray_remove(void);
-/// Notification from the tray icon, or from a temporary one. Returns 0 if it couldn't be shown.
-int wings_win_notify(const char *title, const char *body);
+/// Toast notification in the name of `app`; it stays in the notification center. Registers the program's id under
+/// HKCU. Returns 0 if the user turned notifications off or it couldn't be shown.
+int wings_win_notify(const char *app, const char *title, const char *body);
 
 const char *wings_win_request_method(WingsWinRequest *request);
 const char *wings_win_request_url(WingsWinRequest *request);

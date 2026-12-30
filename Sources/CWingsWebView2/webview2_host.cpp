@@ -19,6 +19,9 @@
 #include <shlwapi.h>
 #include <shobjidl.h>
 #include <wrl.h>
+#include <roapi.h>
+#include <windows.data.xml.dom.h>
+#include <windows.ui.notifications.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -388,15 +391,13 @@ LRESULT CALLBACK window_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM
     return DefWindowProcW(hwnd, message, wparam, lparam);
 }
 
-// Tray icon and notifications: a hidden window receives the icon's messages.
+// Tray icon: a hidden window receives the icon's messages.
 
 const wchar_t *kTrayClass = L"WingsTray";
 const UINT kTrayMessage = WM_APP + 1;
 const UINT kTrayIcon = 1;       // the app's
-const UINT kTemporaryIcon = 2;  // only while a notification shows
 HWND g_tray_window = nullptr;
 bool g_tray_shown = false;
-bool g_temporary_shown = false;
 NOTIFYICONDATAW g_tray_data{};
 HICON g_tray_icon = nullptr; // loaded from a file, ours to destroy
 std::vector<MenuItem> g_tray_items;
@@ -415,23 +416,11 @@ NOTIFYICONDATAW tray_data(UINT id) {
     return data;
 }
 
-void remove_temporary_icon() {
-    if (!g_temporary_shown) return;
-    NOTIFYICONDATAW data = tray_data(kTemporaryIcon);
-    Shell_NotifyIconW(NIM_DELETE, &data);
-    g_temporary_shown = false;
-}
-
 void remove_tray_icon() {
     if (g_tray_shown) Shell_NotifyIconW(NIM_DELETE, &g_tray_data);
     g_tray_shown = false;
     if (g_tray_icon) DestroyIcon(g_tray_icon);
     g_tray_icon = nullptr;
-}
-
-void remove_tray_icons() {
-    remove_temporary_icon();
-    remove_tray_icon();
 }
 
 void show_tray_menu() {
@@ -454,8 +443,6 @@ LRESULT CALLBACK tray_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM l
     if (message == kTrayMessage) {
         UINT event = LOWORD(lparam);
         if (wparam == kTrayIcon && (event == WM_LBUTTONUP || event == WM_RBUTTONUP)) show_tray_menu();
-        if (wparam == kTemporaryIcon && (event == NIN_BALLOONHIDE || event == NIN_BALLOONTIMEOUT || event == NIN_BALLOONUSERCLICK))
-            remove_temporary_icon();
         return 0;
     }
     // Explorer restarted: its icons are gone.
@@ -513,21 +500,78 @@ int wings_win_tray_show(const char *icon, const char *tooltip) {
 
 void wings_win_tray_remove(void) { remove_tray_icon(); }
 
-int wings_win_notify(const char *title, const char *body) {
-    if (!make_tray_window()) return 0;
-    if (!g_tray_shown && !g_temporary_shown) {
-        NOTIFYICONDATAW icon = tray_data(kTemporaryIcon);
-        if (!Shell_NotifyIconW(NIM_ADD, &icon)) return 0;
-        g_temporary_shown = true;
+namespace {
+
+std::wstring xml_escape(const std::wstring &text) {
+    std::wstring escaped;
+    for (wchar_t c : text) {
+        if (c == L'&') escaped += L"&amp;";
+        else if (c == L'<') escaped += L"&lt;";
+        else if (c == L'>') escaped += L"&gt;";
+        else if (c >= 0x20 || c == L'\n' || c == L'\t') escaped += c; // XML has no other control characters
     }
-    NOTIFYICONDATAW data = tray_data(g_tray_shown ? kTrayIcon : kTemporaryIcon);
-    data.uFlags = NIF_INFO;
-    data.dwInfoFlags = NIIF_NONE;
-    wcsncpy_s(data.szInfoTitle, widen(title).c_str(), _TRUNCATE);
-    // Windows shows nothing for an empty text.
-    std::wstring text = widen(body);
-    wcsncpy_s(data.szInfo, text.empty() ? L" " : text.c_str(), _TRUNCATE);
-    return Shell_NotifyIconW(NIM_MODIFY, &data) ? 1 : 0;
+    return escaped;
+}
+
+/// A string Windows Runtime only reads; `text` must outlive it.
+struct RuntimeString {
+    HSTRING_HEADER header{};
+    HSTRING value = nullptr;
+    explicit RuntimeString(const std::wstring &text) {
+        WindowsCreateStringReference(text.c_str(), static_cast<UINT32>(text.size()), &header, &value);
+    }
+};
+
+/// Windows shows toasts of an unpackaged program under an id that the registry gives a name: one per executable,
+/// "Wings.<file name>". The entry stays when the program is gone.
+std::wstring register_notification_id(const std::wstring &name) {
+    wchar_t path[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, path, MAX_PATH);
+    PathRemoveExtensionW(path);
+    std::wstring id = L"Wings.";
+    for (const wchar_t *c = PathFindFileNameW(path); *c != 0 && id.size() < 128; c++) id += iswalnum(*c) ? *c : L'-';
+    std::wstring key = L"Software\\Classes\\AppUserModelId\\" + id;
+    LSTATUS status = RegSetKeyValueW(HKEY_CURRENT_USER, key.c_str(), L"DisplayName", REG_SZ, name.c_str(),
+                                     static_cast<DWORD>((name.size() + 1) * sizeof(wchar_t)));
+    if (status != ERROR_SUCCESS) report("RegSetKeyValue(AppUserModelId)", HRESULT_FROM_WIN32(status));
+    return id;
+}
+
+HRESULT show_toast(const std::wstring &id, const std::wstring &xml) {
+    using namespace ABI::Windows::UI::Notifications;
+    using namespace ABI::Windows::Data::Xml::Dom;
+    ComPtr<IInspectable> instance;
+    ComPtr<IXmlDocument> document;
+    ComPtr<IXmlDocumentIO> loader;
+    std::wstring documentClass = RuntimeClass_Windows_Data_Xml_Dom_XmlDocument;
+    HRESULT result = RoActivateInstance(RuntimeString(documentClass).value, &instance);
+    if (FAILED(result) || FAILED(result = instance.As(&document)) || FAILED(result = instance.As(&loader)) ||
+        FAILED(result = loader->LoadXml(RuntimeString(xml).value))) return result;
+
+    ComPtr<IToastNotificationFactory> factory;
+    ComPtr<IToastNotificationManagerStatics> manager;
+    ComPtr<IToastNotification> toast;
+    ComPtr<IToastNotifier> notifier;
+    std::wstring toastClass = RuntimeClass_Windows_UI_Notifications_ToastNotification;
+    std::wstring managerClass = RuntimeClass_Windows_UI_Notifications_ToastNotificationManager;
+    if (FAILED(result = RoGetActivationFactory(RuntimeString(toastClass).value, IID_PPV_ARGS(&factory))) ||
+        FAILED(result = factory->CreateToastNotification(document.Get(), &toast)) ||
+        FAILED(result = RoGetActivationFactory(RuntimeString(managerClass).value, IID_PPV_ARGS(&manager))) ||
+        FAILED(result = manager->CreateToastNotifierWithId(RuntimeString(id).value, &notifier))) return result;
+    // Fails with "element not found" for a program that never showed a toast: then just show it.
+    NotificationSetting setting = NotificationSetting_Enabled;
+    if (SUCCEEDED(notifier->get_Setting(&setting)) && setting != NotificationSetting_Enabled) return E_ACCESSDENIED;
+    return notifier->Show(toast.Get());
+}
+
+} // namespace
+
+int wings_win_notify(const char *app, const char *title, const char *body) {
+    std::wstring xml = L"<toast><visual><binding template=\"ToastGeneric\"><text>" + xml_escape(widen(title)) +
+                       L"</text><text>" + xml_escape(widen(body)) + L"</text></binding></visual></toast>";
+    HRESULT result = show_toast(register_notification_id(widen(app)), xml);
+    if (FAILED(result) && result != E_ACCESSDENIED) report("Showing a notification", result);
+    return SUCCEEDED(result) ? 1 : 0;
 }
 
 int wings_win_init(const char *scheme, char **error) {
@@ -612,7 +656,7 @@ void wings_win_run(void) {
         MSG message;
         while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
             if (message.message == WM_QUIT) {
-                remove_tray_icons();
+                remove_tray_icon();
                 return;
             }
             TranslateMessage(&message);

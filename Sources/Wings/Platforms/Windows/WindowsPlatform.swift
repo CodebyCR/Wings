@@ -68,7 +68,7 @@ final class WindowsPlatform: Platform {
     }
 
     func showNotification(_ notification: AppNotification, appName: String) async throws -> Bool {
-        wings_win_notify(notification.title, notification.body ?? "") != 0
+        wings_win_notify(appName, notification.title, notification.body ?? "") != 0
     }
 
     var quitsWithLastWindow = true {
