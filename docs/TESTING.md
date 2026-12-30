@@ -19,7 +19,8 @@ Plattformunabhängiger Kern ohne Fenster:
 - Dateien über `wings://app` (`AppSchemeTests`): Dekodieren des Pfads, `Range` (206/416/ignoriert).
 - Rechte pro Fenster (`CapabilitiesTests`): Commands, Streams, Binär-Commands, Events.
 - Plugins (`PluginTests`): Pfade auf echten Dateien (`FileScope`: `..`, Symlinks, Nachbarordner), Commands und Dialoge auf der
-  Fake-Plattform. Die nativen Dialoge selbst prüft kein Test: nach Änderungen von Hand öffnen. Gleiches gilt für
+  Fake-Plattform. Die nativen Dialoge selbst prüft nur unter Windows ein Test
+  (`dialogs.js`, #71); auf macOS und Linux nach Änderungen von Hand öffnen. Gleiches gilt für
   Benachrichtigungen und das Tray-Menü.
 - Updater (`WingsUpdaterTests`): Signatur, Versionen, Feed aus einem Ordner; auf macOS Packen und Ersetzen echter, winziger
   App-Bundles. Neustart und Download über HTTP prüft kein Test: nach Änderungen zwei Versionen mit `wings release` bauen, den
@@ -78,10 +79,11 @@ Hand (Actions → Swift pages → Run workflow) oder wenn ein PR ihn oder seine 
   `sleep`, `host.openedExternally()` (im Test aufgezeichnete Links statt Browser), `host.devMode`,
   `host.windows()`, `host.evaluateIn(label, script)`, `host.focus(label)`, `host.menus()`, `host.performMenu("Menü/Eintrag")`,
   `host.answerDialogs({ paths: ["$notes/a.md"] }, { ok: true }, {})` (Antworten der nächsten Dialoge; ohne: abgebrochen).
+  `{ native: true }` zeigt den echten Dialog, `host.closeDialog(ok)` drückt darin OK oder Abbrechen (nur Windows).
   Überspringen: `test(name, fn, { skip: "Grund" })` – zählt im Bericht als `skipped`, nicht als bestanden.
 - **Dev-Modus:** dieselben Specs mit `WINGS_DEV_URL=http://localhost:5173` gegen Vite; `csp.js` überspringt
   sich dort (Stand #2: 10 bestanden, 3 übersprungen).
-- **Specs heute:** `plugins.js` (Dateien, Dialoge, Zwischenablage), `assets.js` (Range-Anfragen), `bridge.js` (Rundreisen, Fehlercodes, Events, API), `security.js` (Invoke-Key, iframes,
+- **Specs heute:** `plugins.js` (Dateien, Dialoge, Zwischenablage), `dialogs.js` (native Windows-Dialoge), `assets.js` (Range-Anfragen), `bridge.js` (Rundreisen, Fehlercodes, Events, API), `security.js` (Invoke-Key, iframes,
   Navigation), `csp.js` (`eval`, Inline-Skripte, Violation-Event), `events.js` (JS → Swift, Namensregel),
   `binary.js` (alle Body-Arten, 32 MB, Bild verarbeiten, Fehlercodes, Schlüssel), Reihenfolge von 200 schnellen Events in `events.js`,
   `windows.js` (Fenster öffnen mit Optionen, gezielte und Broadcast-Events, Menüs und Kürzel, Menü-Events ans

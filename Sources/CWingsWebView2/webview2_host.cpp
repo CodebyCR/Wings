@@ -855,6 +855,24 @@ void wings_win_message_dialog(WingsWinWindow *window, const char *title, const c
     }).detach();
 }
 
+int wings_win_close_dialog(int ok) {
+    struct Search { WPARAM button; int found; } search{static_cast<WPARAM>(ok ? IDOK : IDCANCEL), 0};
+    EnumWindows([](HWND hwnd, LPARAM parameter) -> BOOL {
+        DWORD process = 0;
+        GetWindowThreadProcessId(hwnd, &process);
+        wchar_t name[16] = {};
+        // "#32770" is the window class of all system dialogs, message boxes included.
+        if (process != GetCurrentProcessId() || !IsWindowVisible(hwnd) || !GetClassNameW(hwnd, name, 16) ||
+            wcscmp(name, L"#32770") != 0) return TRUE;
+        Search *search = reinterpret_cast<Search *>(parameter);
+        // The only button of an MB_OK message box has the id IDCANCEL (so that Esc closes it).
+        WPARAM button = search->button == IDOK && !GetDlgItem(hwnd, IDOK) ? IDCANCEL : search->button;
+        if (PostMessageW(hwnd, WM_COMMAND, button, 0)) search->found++;
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&search));
+    return search.found > 0 ? 1 : 0;
+}
+
 namespace {
 
 /// Another program may hold the clipboard for a moment.

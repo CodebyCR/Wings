@@ -105,6 +105,10 @@ final class WindowsPlatform: Platform {
 
     var bundleName: String? { nil }
 
+    func closeNativeDialog(ok: Bool) -> Bool {
+        wings_win_close_dialog(ok ? 1 : 0) != 0
+    }
+
     // MARK: Menus
 
     func installMenus(appName: String, menus: [AppMenu], emit: @escaping @MainActor (String) -> Void) {
