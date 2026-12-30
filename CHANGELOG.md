@@ -8,6 +8,8 @@ Versions follow [Semantic Versioning](https://semver.org). Until 1.0 a minor ver
 - **Added**: install the `wings` command line with Homebrew: `brew install codebycr/tap/wings`.
 - **Added**: an [apt repository](https://github.com/CodebyCR/apt) for Debian and Ubuntu with the `wings` command line.
 - **Fixed**: page tests on Windows find the specs in a folder given with `..` (`WINGS_PAGE_TESTS=../PageSpecs`).
+- **Fixed**: notifications on Windows are toasts and stay in the notification center. Wings names the program for
+  them under `HKCU\Software\Classes\AppUserModelId`.
 
 ## 0.1.1 – 2026-12-24
 

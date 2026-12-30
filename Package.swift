@@ -105,6 +105,8 @@ let package = Package(
                 .linkedLibrary("user32", .when(platforms: [.windows])),
                 .linkedLibrary("shell32", .when(platforms: [.windows])),
                 .linkedLibrary("shlwapi", .when(platforms: [.windows])),
+                .linkedLibrary("advapi32", .when(platforms: [.windows])),
+                .linkedLibrary("runtimeobject", .when(platforms: [.windows])),
             ]
         ),
         .target(

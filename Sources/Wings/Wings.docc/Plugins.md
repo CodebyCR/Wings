@@ -26,6 +26,10 @@ if (path) console.log(await wings.invoke("fs.readText", { path }));   // the use
 | ``ClipboardPlugin`` | `clipboard.readText`, `clipboard.writeText` |
 | ``NotificationPlugin`` | `notification.show` (on macOS only from a bundled app, see <doc:Shipping>) |
 
+On Windows, notifications carry the app's name. For that, the first one adds
+`HKCU\Software\Classes\AppUserModelId\Wings.<executable name>`; an uninstaller of yours should remove it.
+Clicking a notification does nothing yet.
+
 For TypeScript, copy `JavaScript/wings-plugins.d.ts` from the repository next to your `wings.d.ts`.
 
 ## Use them from Swift

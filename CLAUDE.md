@@ -146,7 +146,8 @@ Seite, nie den echten. Native Dialoge: macOS als Sheet, GTK `GtkFileDialog`/`Gtk
 `MessageBoxW` auf eigenem Thread (eigene Nachrichtenschleife, sonst stünde Swifts Main Queue). In Seiten-Specs erscheint kein
 Dialog: `host.answerDialogs(…)`. Neue Plugin-Commands auch in `JavaScript/wings-plugins.d.ts` eintragen.
 Benachrichtigungen: macOS UserNotifications (nur in einer `.app`, sonst `notifications_unavailable`), Linux direkt per D-Bus
-(`org.freedesktop.Notifications`), Windows `Shell_NotifyIcon` (über das Tray-Symbol oder ein vorübergehendes).
+(`org.freedesktop.Notifications`), Windows Toasts über die Windows
+Runtime (AUMID `Wings.<exe-Name>`, Name per Registry unter HKCU; keine Verknüpfung nötig, ein Klick tut nichts).
 Tray: `app.tray` (`Tray`), macOS `NSStatusItem`, Windows `Shell_NotifyIcon` mit verstecktem Fenster, Linux keins (GTK 4 hat
 keins). `keepsAppRunning` wirkt nur, solange das Symbol wirklich da ist – sonst liefe die App unsichtbar weiter.
 

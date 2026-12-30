@@ -21,7 +21,8 @@ Plattformunabhängiger Kern ohne Fenster:
 - Plugins (`PluginTests`): Pfade auf echten Dateien (`FileScope`: `..`, Symlinks, Nachbarordner), Commands und Dialoge auf der
   Fake-Plattform. Die nativen Dialoge selbst prüft nur unter Windows ein Test
   (`dialogs.js`, #71); auf macOS und Linux nach Änderungen von Hand öffnen. Gleiches gilt für
-  Benachrichtigungen und das Tray-Menü.
+  Benachrichtigungen (unter Windows zeigt `notifications.js`
+  eine echte, ob sie in der Mitteilungszentrale bleibt, prüft kein Test) und das Tray-Menü.
 - Updater (`WingsUpdaterTests`): Signatur, Versionen, Feed aus einem Ordner; auf macOS Packen und Ersetzen echter, winziger
   App-Bundles. Neustart und Download über HTTP prüft kein Test: nach Änderungen zwei Versionen mit `wings release` bauen, den
   Ordner mit `python3 -m http.server` ausliefern und die ältere App starten (`http://localhost` ist als Feed erlaubt).
