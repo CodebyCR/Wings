@@ -33,6 +33,20 @@ enum HostSystem {
         #endif
     }
 
+    /// `base` with `overrides`. Windows compares variable names case-insensitively: `PATH` replaces `Path`.
+    static func merge(
+        _ base: [String: String], with overrides: [String: String], windows: Bool = isWindows
+    ) -> [String: String] {
+        var result = base
+        for (name, value) in overrides {
+            if windows {
+                for old in result.keys where old.caseInsensitiveCompare(name) == .orderedSame { result[old] = nil }
+            }
+            result[name] = value
+        }
+        return result
+    }
+
     /// Where a program would be started from: Windows has no `/usr/bin/env`, so the CLI searches
     /// `PATH` itself, trying each extension in `PATHEXT` (`npm` is `npm.cmd`, `swift` is `swift.exe`).
     /// Elsewhere `nil`: `/usr/bin/env` does the search.

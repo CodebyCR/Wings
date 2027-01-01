@@ -50,7 +50,7 @@ public enum Commands {
             try WasmFrontend.build(root: root, config: config, optimize: release)
         }
         print("building \(config.app) (\(release ? "release" : "debug")) …")
-        guard try run(swiftBuild(release: release) + ["--product", config.app], in: root).status == 0 else {
+        guard try runSwiftBuild(release: release, ["--product", config.app], in: root).status == 0 else {
             throw CLIError("swift build failed")
         }
         let bin = try binPath(root: root, release: release)
@@ -137,7 +137,7 @@ public enum Commands {
 
     private static func buildAndStart(root: URL, config: ProjectConfig, frontend: URL) throws -> Process? {
         let started = Date()
-        guard try run(swiftBuild(release: false) + ["--product", config.app], in: root).status == 0 else { return nil }
+        guard try runSwiftBuild(release: false, ["--product", config.app], in: root).status == 0 else { return nil }
         let bin = try binPath(root: root, release: false)
         try WebView2Loader.install(into: bin)
         let process = Process()
@@ -150,13 +150,19 @@ public enum Commands {
 
     /// `swift build` for the host app. Build and `--show-bin-path` need the same build system: their
     /// output folders differ.
-    private static func swiftBuild(release: Bool) -> [String] {
-        ["swift", "build"] + SwiftBuildSystem.arguments + (release ? ["-c", "release"] : [])
+    private static func runSwiftBuild(
+        release: Bool, _ arguments: [String], in root: URL, capture: Bool = false
+    ) throws -> (status: Int32, output: String) {
+        let workaround = SwiftBuildSystem.workaround
+        return try run(
+            ["swift", "build"] + workaround.arguments + (release ? ["-c", "release"] : []) + arguments,
+            in: root, environment: workaround.environment, capture: capture
+        )
     }
 
     /// SwiftPM's output folder for the configuration.
     static func binPath(root: URL, release: Bool) throws -> URL {
-        let output = try run(swiftBuild(release: release) + ["--show-bin-path"], in: root, capture: true).output
+        let output = try runSwiftBuild(release: release, ["--show-bin-path"], in: root, capture: true).output
         // The path is the last line (SwiftPM may print notes before it).
         let path = output.split(whereSeparator: \.isNewline).last.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
         return URL(fileURLWithPath: path, isDirectory: true)

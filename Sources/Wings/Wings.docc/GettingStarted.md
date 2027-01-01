@@ -41,9 +41,9 @@ export PATH="$(swift build --show-bin-path):$PATH"
 
 On Windows, `'stdlib.h' file not found` means that your newest Visual Studio instance has no C++ tools, for example
 SQL Server Management Studio ([swift-build#2120](https://github.com/swiftlang/swift-build/issues/2120)). Add
-`--build-system native` to both `swift build` commands. `wings` does this by itself when it builds your project,
-but may still fail with `could not build C module 'SwiftShims'`. Then run `wings` and `swift` from the
-"x64 Native Tools Command Prompt for VS 2022", which loads `vcvars64.bat`.
+`--build-system native` to both `swift build` commands and run them in the
+"x64 Native Tools Command Prompt for VS 2022", which loads `vcvars64.bat`. `wings` does both by itself when it
+builds your project.
 
 ## Create a project
 
