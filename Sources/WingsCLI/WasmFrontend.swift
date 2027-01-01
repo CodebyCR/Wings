@@ -20,8 +20,19 @@ public enum WasmFrontend {
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? swiftVersion
     }
 
+    /// Why Swift frontends can't be built on this system, else `nil`. On Windows the Swift driver loses the
+    /// backslashes of all paths once it passes the linker's arguments in a response file, which any frontend
+    /// with more than a few files needs. Remove once the fixed Swift is the minimum.
+    static func unsupportedHost(windows: Bool = HostSystem.isWindows) -> String? {
+        windows
+            ? "Swift frontends can't be built on Windows yet: linking WebAssembly fails in the Swift toolchain. "
+                + "Build on macOS or Linux, or use a JavaScript frontend (wings new <Name>)."
+            : nil
+    }
+
     /// Checks swiftly, the toolchain and the SDK; explains how to install what's missing.
     static func checkToolchain(root: URL) throws -> String {
+        if let message = unsupportedHost() { throw CLIError(message) }
         let version = version(root: root)
         let sdk = "swift-\(version)-RELEASE_wasm"
         guard (try? run(["swiftly", "--version"], in: root, capture: true).status) == 0 else {
