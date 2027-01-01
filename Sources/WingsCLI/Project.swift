@@ -67,7 +67,7 @@ func run(
     _ arguments: [String], in directory: URL, environment: [String: String] = [:], capture: Bool = false, echo: Bool = false
 ) throws -> (status: Int32, output: String) {
     let process = Process()
-    let fullEnvironment = ProcessInfo.processInfo.environment.merging(environment) { $1 }
+    let fullEnvironment = HostSystem.merge(ProcessInfo.processInfo.environment, with: environment)
     if HostSystem.isWindows {
         // No /usr/bin/env: find the program ourselves. CreateProcess runs .cmd files (npm) via cmd.exe.
         guard let name = arguments.first, let program = HostSystem.findExecutable(name, environment: fullEnvironment) else {

@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0 a minor version (0.2) may change the API.
 
+## Unreleased
+
+- **Fixed**: on Windows, if the newest Visual Studio instance has no C++ tools, `wings dev`, `build` and `bundle`
+  also work outside the Visual Studio environment; `wings` loads it from an instance that has them.
+
 ## 0.1.2 – 2026-12-30
 
 - **Added**: the example `Fractals`, written entirely in Swift, and a Swift page for the example `MarkdownViewer`.
