@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Until 1.0 a minor version (0.2) may change the API.
 
-## Unreleased
+## 0.1.3 – 2027-01-02
 
 - **Fixed**: on Windows, if the newest Visual Studio instance has no C++ tools, `wings dev`, `build` and `bundle`
   also work outside the Visual Studio environment; `wings` loads it from an instance that has them.
