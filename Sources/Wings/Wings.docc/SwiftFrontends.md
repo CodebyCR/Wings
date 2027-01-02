@@ -18,6 +18,9 @@ let greeting = try await api.greet(name: "Ada")
 
 ## Install the toolchain
 
+Swift frontends are built on macOS or Linux. On Windows this doesn't work yet: linking WebAssembly fails in the Swift
+toolchain, and `wings` says so. JavaScript frontends work on all three systems.
+
 Xcode's Swift can't build WebAssembly. You need [swiftly](https://www.swift.org/swiftly/), the Swift version in the project's
 `.swift-version` and the matching Swift SDK for WebAssembly. `wings dev` tells you what is missing.
 

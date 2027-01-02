@@ -24,6 +24,11 @@ struct SwiftBuildSystemTests {
         #expect(changed == ["INCLUDE": "C:\\inc", "Path": "C:\\vc;C:\\old", "FLAGS": "a=b"])
     }
 
+    @Test func swiftFrontendsAreRejectedOnWindowsOnly() {
+        #expect(WasmFrontend.unsupportedHost(windows: true)?.contains("JavaScript frontend") == true)
+        #expect(WasmFrontend.unsupportedHost(windows: false) == nil)
+    }
+
     @Test func variableNamesOfWindowsIgnoreCase() {
         #expect(HostSystem.merge(["Path": "a"], with: ["PATH": "b"], windows: true) == ["PATH": "b"])
         #expect(HostSystem.merge(["Path": "a"], with: ["PATH": "b"], windows: false) == ["Path": "a", "PATH": "b"])

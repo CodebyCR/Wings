@@ -6,6 +6,8 @@ Versions follow [Semantic Versioning](https://semver.org). Until 1.0 a minor ver
 
 - **Fixed**: on Windows, if the newest Visual Studio instance has no C++ tools, `wings dev`, `build` and `bundle`
   also work outside the Visual Studio environment; `wings` loads it from an instance that has them.
+- **Changed**: on Windows, `wings dev` and `build` say that Swift frontends can't be built there yet, instead of
+  asking for swiftly.
 
 ## 0.1.2 – 2026-12-30
 

@@ -119,6 +119,7 @@ public enum Commands {
 
     /// Dev build of a Swift frontend (no wasm-opt). Errors are printed, not thrown, so the loop keeps going.
     private static func buildFrontend(root: URL, config: ProjectConfig) throws {
+        if let message = WasmFrontend.unsupportedHost() { throw CLIError(message) }
         let started = Date()
         let app = root.appending(path: config.frontend.path).appending(path: "app/index.js")
         let firstBuild = !FileManager.default.fileExists(atPath: app.path)

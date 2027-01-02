@@ -125,7 +125,8 @@ swift test
 ### Swift → WebAssembly (toolchain check)
 
 The frontend-in-Swift path needs the swift.org toolchain pinned in `.swift-version` and the matching
-Swift SDK for WebAssembly (Xcode's Swift can't use it). With [swiftly](https://www.swift.org/swiftly/):
+Swift SDK for WebAssembly (Xcode's Swift can't use it). This works on macOS and Linux; on Windows, linking
+WebAssembly still fails in the Swift toolchain. With [swiftly](https://www.swift.org/swiftly/):
 
 ```sh
 Scripts/wasm-check.sh --install   # swiftly install + swift sdk install (URL/checksum in Scripts/wasm-sdk.env)
